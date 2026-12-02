@@ -16,6 +16,10 @@ def read_envelope(path, key):
             raise Blocked("sync_storage_corrupt")
         return None
     try:
+        # Only the disposable discovery cache has a hard size cap; never truncate
+        # the safety journal. Allow space for native Store formatting/envelope.
+        if key == "marketplace_sync.discovery" and path.stat().st_size > 4 * 1024 * 1024:
+            raise ValueError("Oversized discovery cache")
         envelope = json.loads(path.read_text(encoding="utf-8"))
         if (not isinstance(envelope, dict) or envelope.get("key") != key
                 or envelope.get("version") != 1

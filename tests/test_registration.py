@@ -302,3 +302,14 @@ class JournalTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class VersionGateTests(unittest.TestCase):
+    def test_explicit_patch_allowlist(self):
+        from custom_components.marketplace_sync.backends import supported_backend
+        for version in ("2026.11.0", "2026.11.1", "2026.11.2", "2026.11.3"):
+            self.assertTrue(supported_backend("marketplace", version))
+        for version in ("2026.11.4", "2026.12.0", "2026.11.0b1"):
+            self.assertFalse(supported_backend("marketplace", version))
+        self.assertTrue(supported_backend("hacs", "2.0.5"))
+        self.assertFalse(supported_backend("hacs", "2.0.6"))
+        self.assertFalse(supported_backend("unknown", "2.0.5"))

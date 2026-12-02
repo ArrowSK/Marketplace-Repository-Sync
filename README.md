@@ -11,13 +11,13 @@
   </p>
   <p>
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/releases"><strong>Releases</strong></a> ·
-    <a href="docs/checkpoint-5.md"><strong>Development</strong></a> ·
+    <a href="docs/checkpoint-6.md"><strong>Development</strong></a> ·
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/issues/new"><strong>Report an issue</strong></a> ·
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync"><strong>GitHub</strong></a>
   </p>
 </div>
 
-> **Pre-release software.** Checkpoints 1–5 contain development code only. No installation instructions or production compatibility claims until a stable release is ready for runtime testing.
+> **Pre-release software.** Version 1.0.0 is prepared for the controlled release gate. Runtime compatibility remains pending. Do not install from main or use a published release without controlled validation.
 
 ## Why this project?
 
@@ -53,6 +53,10 @@ Enter a GitHub username such as `ArrowSK` (or `org:NAME` for an organization). R
 
 Subscribe to public JSON files on raw.githubusercontent.com as well as GitHub accounts. A catalogue can contain repositories from many developers. See the [example](examples/catalogue.json), [schema](docs/catalogue.schema.json) and [catalogue guide](docs/checkpoint-5.md). Global topic, fork and exclusion filters apply to all sources. Automatic registration remains opt-in; catalogue changes do not install or remove anything.
 
+## Compatibility and installation
+
+Native Marketplace on Core 2026.11.0–2026.11.3; legacy HACS 2.0.5 on Core 2026.8.0. These are source-reviewed allowlists, not production runtime test results. Other versions are blocked from registration. See the [controlled installation guide](docs/installation.md), [release gate](docs/checkpoint-6.md), [changelog](CHANGELOG.md) and [security policy](SECURITY.md).
+
 ## Safety by design
 
 The synchronizer will register repositories only; it will never automatically install, update, uninstall, remove or replace integrations. Native Marketplace/HACS remains responsible for installation and version management. Third-party integrations are not security-reviewed merely because they are discovered. An administrator must explicitly authorize subscriptions and retain native security checks.
@@ -67,6 +71,7 @@ Discovery is read-only and provisional; a candidate is not a guarantee of native
 - [Checkpoint 4: native Home Assistant integration](docs/checkpoint-4.md)
 - [Checkpoint 5: curated catalogue subscriptions](docs/checkpoint-5.md)
 - [Persistent discovery cache design](docs/discovery-cache.md)
+- [Checkpoint 6: release engineering](docs/checkpoint-6.md)
 - [Agent and contributor instructions](AGENTS.md)
 
 ```bash

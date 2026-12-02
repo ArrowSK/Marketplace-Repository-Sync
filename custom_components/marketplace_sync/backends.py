@@ -11,6 +11,13 @@ from .discovery import DOMAIN
 
 MARKETPLACE_TESTED_CONTRACT = "2026.11.0"
 HACS_TESTED_CONTRACT = "2.0.5"
+MARKETPLACE_VERSIONS = frozenset({"2026.11.0", "2026.11.1", "2026.11.2", "2026.11.3"})
+HACS_CORE_VERSIONS = frozenset({"2026.8.0"})
+
+
+def supported_backend(kind, version):
+    return (version in MARKETPLACE_VERSIONS if kind == "marketplace"
+            else kind == "hacs" and version == HACS_TESTED_CONTRACT)
 
 
 class NativeBackend:
@@ -28,10 +35,10 @@ class NativeBackend:
         self.critical = critical
         self.identity = identity
         self._bound_manager = None
+        self.authorization_scope = f"{kind}:{version}"
 
     async def _checked(self):
-        expected = MARKETPLACE_TESTED_CONTRACT if self.kind == "marketplace" else HACS_TESTED_CONTRACT
-        if self.version != expected:
+        if not supported_backend(self.kind, self.version):
             raise Blocked("unsupported_backend_version")
         if not self.user_id or await self.admin(self.user_id) is not True:
             raise Blocked("admin_required")

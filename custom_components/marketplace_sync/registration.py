@@ -104,6 +104,7 @@ def plan(candidates, state: Snapshot, journal: dict[int, str]):
     for e in state.entries:
         known_ids[e.repository_id].append(e)
         known_names[e.full_name.casefold()].append(e)
+    known_domains = {e.domain for e in state.entries if e.domain}
     blocked = {name.casefold() for name in state.blocked_names}
     seen = set()
     outcomes = []
@@ -148,7 +149,7 @@ def plan(candidates, state: Snapshot, journal: dict[int, str]):
         elif c.category not in state.categories:
             emit("review", "unsupported_category")
         elif c.domain and (c.domain in state.blocked_domains or len(domains[c.domain]) > 1
-                           or any(e.domain == c.domain for e in state.entries)):
+                           or c.domain in known_domains):
             emit("review", "domain_conflict")
         else:
             emit("ready", "native_validation_required")

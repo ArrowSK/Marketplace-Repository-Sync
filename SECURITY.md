@@ -1,0 +1,7 @@
+# Security policy
+
+Marketplace Repository Sync is registration-only. It does not install or execute third-party extensions, remove native catalogue entries, or modify native store storage directly. Third-party repositories remain untrusted. Do not equate catalogue eligibility with a security audit.
+
+Report suspected vulnerabilities privately through GitHub's private vulnerability reporting if enabled; otherwise contact the maintainer through GitHub without posting secrets or exploit details publicly. Include affected version, sanitized reproduction, expected behavior and impact. Never include HA tokens, GitHub tokens, user IDs, private repository names or household data.
+
+Until controlled runtime validation is complete, releases are for supervised evaluation. Unknown backend versions remain blocked for registration. Use a public-read GitHub token only if necessary, never a broad-access token. Back up HA before installation and keep automatic registration disabled until preview has been reviewed.

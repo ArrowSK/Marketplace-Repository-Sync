@@ -21,6 +21,7 @@ class Store:
 
 class Backend:
     kind = "marketplace"
+    authorization_scope = "marketplace:fixture:entry"
     def __init__(self):
         self.entries = []
         self.writes = 0
@@ -289,3 +290,30 @@ class PersistentDiscoveryRuntimeTests(unittest.IsolatedAsyncioTestCase):
         await runtime.run()
         self.assertFalse(client._cache)
         self.assertEqual(client._cache_bytes, 0)
+
+class ReleaseSafetyTests(unittest.IsolatedAsyncioTestCase):
+    async def test_store_change_requires_authorization(self):
+        runtime, backend, _ = make_runtime()
+        await runtime.authorize("admin")
+        backend.authorization_scope = "hacs:fixture:entry"
+        self.assertEqual((await runtime.run(write=True)).error, "backend_reauthorization_required")
+        self.assertEqual(backend.writes, 0)
+        await runtime.authorize("admin")
+        self.assertEqual((await runtime.run(write=True)).registered, 1)
+
+    async def test_legacy_consent_does_not_arm(self):
+        runtime, backend, store = make_runtime()
+        await runtime.authorize("admin")
+        store.data.pop("backend_scope")
+        await runtime.load()
+        self.assertFalse(runtime.armed)
+        self.assertEqual((await runtime.run(write=True)).state, "blocked")
+        self.assertEqual(backend.writes, 0)
+
+    async def test_discovery_limit_before_registration(self):
+        from unittest.mock import patch
+        runtime, backend, _ = make_runtime()
+        await runtime.authorize("admin")
+        with patch("custom_components.marketplace_sync.runtime.MAX_SCAN_ROWS", 0):
+            self.assertEqual((await runtime.run(write=True)).error, "scan_repository_limit")
+        self.assertEqual(backend.writes, 0)

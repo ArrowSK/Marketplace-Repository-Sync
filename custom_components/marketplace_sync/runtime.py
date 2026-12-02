@@ -10,6 +10,9 @@ from .catalogue import CatalogueClient, scan_catalogues, export_catalogue
 from .registration import Blocked, CATEGORIES, Reconciler, Snapshot, plan
 from .settings import authorized
 
+MAX_SCAN_ROWS = 10000
+DISCOVERY_TIMEOUT = 1800
+
 
 @dataclass(frozen=True)
 class Status:
@@ -59,7 +62,9 @@ class Runtime:
     @property
     def armed(self):
         return (authorized(self.record, self.settings)
-                and self.record.get("entry_id") == self.entry_id)
+                and self.record.get("entry_id") == self.entry_id
+                and isinstance(self.record.get("backend_scope"), str)
+                and bool(self.record["backend_scope"]))
 
     async def load(self):
         self.record = await self.consent_store.async_load()
@@ -84,7 +89,7 @@ class Runtime:
             backend = await self.backend_factory(user_id, (), self.settings)
             await backend.snapshot()
             record = {"user_id": user_id, "fingerprint": self.settings.fingerprint,
-                      "entry_id": self.entry_id}
+                      "entry_id": self.entry_id, "backend_scope": backend.authorization_scope}
             await self.consent_store.async_save(record)
             self.record = record
             self.changed()
@@ -112,10 +117,17 @@ class Runtime:
                                      registered=0, deferred=0,
                                      cache_state="stale" if self.status.last_scan else "empty"))
                 candidates = []
-                for source in self.settings.subscriptions:
-                    candidates.extend(await self.discover(self.client, source))
-                if self.settings.catalogues:
-                    candidates.extend(await self.catalogue_scan(self.client, self.catalogue_loader, self.settings))
+                async with asyncio.timeout(DISCOVERY_TIMEOUT):
+                    for source in self.settings.subscriptions:
+                        batch = await self.discover(self.client, source)
+                        if len(candidates) + len(batch) > MAX_SCAN_ROWS:
+                            raise Blocked("scan_repository_limit")
+                        candidates.extend(batch)
+                    if self.settings.catalogues:
+                        batch = await self.catalogue_scan(self.client, self.catalogue_loader, self.settings)
+                        if len(candidates) + len(batch) > MAX_SCAN_ROWS:
+                            raise Blocked("scan_repository_limit")
+                        candidates.extend(batch)
                 # A failed subscription raises before any registration.
                 # Atomically replace the complete discovery snapshot before native writes.
                 cached = await self.cache.replace(candidates)
@@ -132,6 +144,8 @@ class Runtime:
                 reasons = Counter()
                 if principal and await self.admin(principal) is True:
                     backend = await self.backend_factory(principal, tuple(candidates), self.settings)
+                    if write and (not self.armed or self.record["backend_scope"] != backend.authorization_scope):
+                        raise Blocked("backend_reauthorization_required")
                     report = await Reconciler(backend, self.journal).run(candidates, register=write)
                     counts = Counter(o.status for o in report.outcomes)
                     backend_name = backend.kind
@@ -153,6 +167,8 @@ class Runtime:
                                     review_reasons=tuple(sorted(reasons.items())),
                                     cache_state="current", cache_entries=len(cached.candidates),
                                     cache_bytes=cached.size))
+            except TimeoutError:
+                self.publish(replace(self.status, state="error", error="discovery_timeout"))
             except RateLimited:
                 self.publish(replace(self.status, state="rate_limited", error="github_rate_limit"))
             except Blocked as exc:

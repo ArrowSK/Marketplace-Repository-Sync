@@ -7,7 +7,7 @@ from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.loader import async_get_custom_components, async_get_integration
 from homeassistant.core import CoreState
 
-from .backends import NativeBackend, MARKETPLACE_TESTED_CONTRACT, HACS_TESTED_CONTRACT
+from .backends import NativeBackend, HACS_CORE_VERSIONS, supported_backend
 from .discovery import GitHub
 from .catalogue import current_membership
 from .registration import Blocked, valid_name
@@ -76,7 +76,7 @@ async def build_backend(hass, session, github, runtime, user_id, candidates, set
         raise Blocked("home_assistant_not_ready")
     kind, manager = select_manager(hass)
     version = HA_VERSION if kind == "marketplace" else str((await async_get_integration(hass, "hacs")).version)
-    if version != (MARKETPLACE_TESTED_CONTRACT if kind == "marketplace" else HACS_TESTED_CONTRACT):
+    if not supported_backend(kind, version) or (kind == "hacs" and HA_VERSION not in HACS_CORE_VERSIONS):
         raise Blocked("unsupported_backend_version")
     if not await admin(hass, user_id):
         raise Blocked("admin_required")
@@ -122,6 +122,13 @@ async def build_backend(hass, session, github, runtime, user_id, candidates, set
     async def check_admin(principal):
         return await admin(hass, principal)
 
-    return NativeBackend(kind=kind, version=version, manager=resolve, admin=check_admin,
-                         user_id=user_id, consent=consent, domains=domains,
-                         critical=critical, identity=identity)
+    backend = NativeBackend(kind=kind, version=version, manager=resolve, admin=check_admin,
+                            user_id=user_id, consent=consent, domains=domains,
+                            critical=critical, identity=identity)
+    # Scope includes the native config entry and Core version. A store replacement
+    # or version change requires a fresh explicit authorization.
+    entries = hass.config_entries.async_loaded_entries(kind)
+    if len(entries) != 1:
+        raise Blocked("backend_not_ready")
+    backend.authorization_scope = f"{kind}:{version}:{HA_VERSION}:{entries[0].entry_id}"
+    return backend
