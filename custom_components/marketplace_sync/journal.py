@@ -38,6 +38,7 @@ class StoreJournal:
                     or value not in ("pending", "registered")):
                 raise Blocked("invalid_journal")
             result[int(key)] = value
+        self.require_existing = True
         return result
 
     async def save(self, values: dict[int, str]) -> None:

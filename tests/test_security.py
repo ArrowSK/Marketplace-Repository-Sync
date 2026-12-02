@@ -61,3 +61,28 @@ class SecurityTests(unittest.IsolatedAsyncioTestCase):
         await journal.set_authorization_nonce(None)
         self.assertIsNone(await journal.authorization_nonce())
         self.assertEqual(await journal.load(),{1:"registered"})
+
+    async def test_publisher_identity_is_pinned(self):
+        from custom_components.marketplace_sync.publishers import publisher_pins
+        client = AsyncMock()
+        client.get.side_effect = [
+            {"id":1,"login":"Owner","type":"User"},
+            {"id":2,"full_name":"Other/Collection","owner":{"id":3},"private":False}]
+        settings = parse_settings({"sources":"Owner","catalogues":"https://raw.githubusercontent.com/Other/Collection/main/catalogue.json"})
+        pins = await publisher_pins(client, settings)
+        self.assertEqual(pins["user:owner"],"1")
+        self.assertEqual(pins["catalogue:"+settings.catalogues[0]],"3:2")
+    async def test_reused_publisher_name_revokes_consent(self):
+        runtime, backend, _ = make_runtime()
+        backend.publisher_pins = {"user:arrowsk":"1"}
+        await runtime.authorize("admin")
+        backend.publisher_pins = {"user:arrowsk":"2"}
+        self.assertEqual((await runtime.run(write=True)).error,"backend_reauthorization_required")
+        self.assertFalse(runtime.armed)
+        self.assertEqual(backend.writes,0)
+    async def test_private_catalogue_refused(self):
+        from custom_components.marketplace_sync.publishers import publisher_pins
+        client = AsyncMock()
+        client.get.return_value = {"id":1,"full_name":"Owner/Repo","owner":{"id":2},"private":True}
+        with self.assertRaisesRegex(Blocked,"publisher_identity_unverified"):
+            await publisher_pins(client,parse_settings({"catalogues":"https://raw.githubusercontent.com/Owner/Repo/main/catalogue.json"}))

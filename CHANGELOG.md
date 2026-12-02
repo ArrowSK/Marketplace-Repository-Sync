@@ -6,6 +6,8 @@
 - Durable authorization nonce tied to the recovery journal; missing initialized journal blocks registration.
 - Restrict credential destinations; suppress tokens from object representations; bound stored data and preview frequency.
 - Development probe live mode is read-only.
+- Immutable publisher identity binding, fresh catalogue checks and compression bounds.
+- Bandit static security scan added to the release gate.
 - One-time reauthorization for the updated security contract.
 
 ## 1.1.0

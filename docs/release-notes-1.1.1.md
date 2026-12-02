@@ -1,1 +1,2 @@
 Security hardening release. Strengthens authorization durability, canonical safety-feed validation, credential handling, request limits and diagnostic tooling. Existing authorizations require a one-time renewal. No installation or runtime validation has been performed on a live Home Assistant instance.
+Publisher identity binding and static security checks are included. Compatible Core updates do not need reauthorization.

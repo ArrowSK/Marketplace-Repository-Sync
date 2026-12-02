@@ -10,6 +10,7 @@ from homeassistant.core import CoreState
 from .backends import NativeBackend, supported_backend, check_contract
 from .discovery import GitHub, AiohttpTransport
 from .safety_feed import fetch_safety_names
+from .publishers import publisher_pins
 from .catalogue import current_membership
 from .registration import Blocked
 from .settings import authorized
@@ -70,6 +71,7 @@ async def build_backend(hass, session, github, runtime, user_id, candidates, set
         names = await safety_names(kind, manager, session)
     except (ImportError, AttributeError, TypeError) as exc:
         raise Blocked("backend_incompatible") from exc
+    pins = await publisher_pins(GitHub(github.transport, settings.token or None, cache_entries=0), settings)
     fetched = time.monotonic()
     approved = frozenset(candidates)
 
@@ -98,11 +100,16 @@ async def build_backend(hass, session, github, runtime, user_id, candidates, set
                 and current_settings() == settings
                 and runtime.record["user_id"] == principal
                 and runtime.record["backend_scope"] == backend.authorization_scope
+                and runtime.record.get("publishers") == pins
                 and await runtime.authorization_current())
 
     async def identity(candidate):
         # Uncached public metadata and manifests; compare the complete candidate.
         fresh = GitHub(github.transport, settings.token or None, cache_entries=0)
+        if await publisher_pins(fresh, settings) != pins:
+            raise Blocked("publisher_identity_changed")
+        if runtime.catalogue_loader is not None:
+            runtime.catalogue_loader.clear_cache()
         row = await fresh.get("/repos/" + candidate.full_name)
         if not isinstance(row, dict) or row.get("id") != candidate.repository_id:
             return False
@@ -119,4 +126,5 @@ async def build_backend(hass, session, github, runtime, user_id, candidates, set
     if len(entries) != 1:
         raise Blocked("backend_not_ready")
     backend.authorization_scope = f"{kind}:contract-v2:{entries[0].entry_id}"
+    backend.publisher_pins = pins
     return backend

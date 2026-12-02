@@ -89,7 +89,8 @@ class CatalogueClient:
 
     async def get(self, url):
         catalogue_url(url)
-        headers = {"Accept": "application/json", "User-Agent": "Marketplace-Repository-Sync"}
+        headers = {"Accept": "application/json", "User-Agent": "Marketplace-Repository-Sync",
+                   "Cache-Control": "no-cache"}
         old = self.cache.get(url)
         if old:
             headers["If-None-Match"] = old[0]

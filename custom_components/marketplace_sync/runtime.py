@@ -68,7 +68,8 @@ class Runtime:
                 and isinstance(self.record.get("backend_scope"), str)
                 and bool(self.record["backend_scope"])
                 and isinstance(self._nonce, str)
-                and self.record.get("nonce") == self._nonce)
+                and self.record.get("nonce") == self._nonce
+                and isinstance(self.record.get("publishers"), dict))
 
     async def load(self):
         self.record = await self.consent_store.async_load()
@@ -103,7 +104,8 @@ class Runtime:
             nonce = uuid4().hex
             await self.journal.set_authorization_nonce(nonce)
             record = {"nonce": nonce, "journal_initialized": True, "user_id": user_id, "fingerprint": self.settings.fingerprint,
-                      "entry_id": self.entry_id, "backend_scope": backend.authorization_scope}
+                      "entry_id": self.entry_id, "backend_scope": backend.authorization_scope,
+                      "publishers": dict(getattr(backend, "publisher_pins", {}))}
             await self.consent_store.async_save(record)
             self.record = record
             self._nonce = nonce
@@ -170,7 +172,8 @@ class Runtime:
                         if write:
                             raise
                 if backend is not None:
-                    if write and (not await self.authorization_current() or self.record["backend_scope"] != backend.authorization_scope):
+                    if write and (not await self.authorization_current() or self.record["backend_scope"] != backend.authorization_scope
+                                  or self.record.get("publishers") != getattr(backend, "publisher_pins", {})):
                         self.record = None
                         self._nonce = None
                         await self.journal.set_authorization_nonce(None)

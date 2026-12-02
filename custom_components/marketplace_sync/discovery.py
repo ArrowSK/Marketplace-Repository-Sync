@@ -57,10 +57,14 @@ class AiohttpTransport:
             raise DiscoveryError("Credential destination refused")
         import aiohttp
 
+        headers = {**headers, "Accept-Encoding": "identity"}
         async with self.session.get(url, headers=headers, allow_redirects=False,
+                                    auto_decompress=False,
                                     timeout=aiohttp.ClientTimeout(total=30)) as response:
             if response.status != 200:
                 return response.status, dict(response.headers), b""
+            if response.headers.get("Content-Encoding", "identity").lower() != "identity":
+                raise DiscoveryError("Unexpected compressed response")
             chunks = bytearray()
             async for chunk in response.content.iter_chunked(65536):
                 chunks.extend(chunk)
@@ -90,6 +94,7 @@ class GitHub:
         if not path.startswith("/") or path.startswith("//") or "\\" in path:
             raise ValueError("Expected relative GitHub API path")
         headers = {"Accept": "application/vnd.github+json",
+                   "Cache-Control": "no-cache",
                    "X-GitHub-Api-Version": "2022-11-28",
                    "User-Agent": "Marketplace-Repository-Sync"}
         if self._token:
