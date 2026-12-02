@@ -113,6 +113,12 @@ async def build_backend(hass, session, github, runtime, user_id, candidates, set
         row = await fresh.get("/repos/" + candidate.full_name)
         if not isinstance(row, dict) or row.get("id") != candidate.repository_id:
             return False
+        owner = candidate.full_name.split("/")[0].casefold()
+        account_ids = {pins[f"{s.kind}:{owner}"] for s in settings.subscriptions
+                       if s.owner.casefold() == owner}
+        if account_ids and (not isinstance(row.get("owner"), dict)
+                            or str(row["owner"].get("id")) not in account_ids):
+            return False
         return await current_membership(fresh, runtime.catalogue_loader, settings, candidate, row)
 
     async def check_admin(principal):

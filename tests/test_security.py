@@ -86,3 +86,20 @@ class SecurityTests(unittest.IsolatedAsyncioTestCase):
         client.get.return_value = {"id":1,"full_name":"Owner/Repo","owner":{"id":2},"private":True}
         with self.assertRaisesRegex(Blocked,"publisher_identity_unverified"):
             await publisher_pins(client,parse_settings({"catalogues":"https://raw.githubusercontent.com/Owner/Repo/main/catalogue.json"}))
+
+    async def test_revocation_interrupts_running_discovery(self):
+        import asyncio
+        started = asyncio.Event()
+        async def slow(*args):
+            started.set()
+            await asyncio.Event().wait()
+        runtime, backend, store = make_runtime(discover=slow)
+        await runtime.authorize("admin")
+        scan = asyncio.create_task(runtime.run(write=True))
+        await started.wait()
+        await asyncio.wait_for(runtime.revoke("admin"), timeout=1)
+        with self.assertRaises(asyncio.CancelledError):
+            await scan
+        self.assertFalse(runtime.armed)
+        self.assertEqual(await runtime.journal.authorization_nonce(),None)
+        self.assertEqual(backend.writes,0)

@@ -5,11 +5,11 @@ Scope: integration lifecycle, authorization, registration adapters, GitHub disco
 | Finding | Severity estimate | Remediation |
 | --- | --- | --- |
 | Incomplete native safety-feed validation | Medium | Independent strict canonical feed reader; malformed or unavailable feeds halt writes. |
-| Revocation durability and missing journal | Medium | Authorization nonce in journal and consent; revocation invalidates both, retain initialization marker. |
+| Revocation durability and missing journal | Medium | Authorization nonce in journal and consent; revocation interrupts active scans and invalidates both, retain initialization marker. |
 | Mutable publisher identity | Medium | Bind immutable account/catalogue publisher IDs; mismatch blocks registration. |
 | Network and resource boundaries | Low–medium | Credential host restrictions, no redirect/decompression, compact listings, storage caps and preview cooldown. |
 | Development probe | Medium (only if explicitly used) | Live mode read-only; verify connection origin and require TLS outside loopback. |
-| Release assurance | Defence in depth | Pinned Bandit scan and existing CI gates. |
+| Release assurance | Defence in depth | Pinned Bandit scan reports every severity; medium/high findings block release at any confidence. |
 
 These are code-level severity estimates, not assigned CVEs or CVSS scores. No exploitation or compromise observed. Existing authorization requires one-time renewal; compatible Core/HACS upgrades retain consent.
 

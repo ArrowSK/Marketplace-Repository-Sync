@@ -117,6 +117,10 @@ class Runtime:
         # Invalidate before waiting; prevent future writes during a current scan.
         self.record = None
         self._nonce = None
+        # Interrupt an in-flight scan rather than delaying durable revocation.
+        # If native registration was in progress, the write-ahead hold survives.
+        if self._active is not None and self._active is not asyncio.current_task():
+            self._active.cancel()
         async with self.lock:
             self.record = None
             self._nonce = None
