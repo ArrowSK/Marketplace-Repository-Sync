@@ -47,8 +47,10 @@ def make_runtime(settings=None, store=None, discover=None, entry_id="test", disc
         return user == "admin"
     async def default_discover(*args):
         return (C,)
+    if not hasattr(store, "journal"):
+        store.journal = MemoryJournal()
     runtime = Runtime(settings or parse_settings({"sources":"ArrowSK"}), None,
-                      MemoryJournal(), store, factory, admin, lambda: None,
+                      store.journal, store, factory, admin, lambda: None,
                       discover or default_discover, entry_id=entry_id,
                       discovery_store=discovery_store if discovery_store is not None else Store())
     return runtime, backend, store
@@ -298,7 +300,7 @@ class ReleaseSafetyTests(unittest.IsolatedAsyncioTestCase):
         backend.authorization_scope = "hacs:fixture:entry"
         self.assertEqual((await runtime.run(write=True)).error, "backend_reauthorization_required")
         self.assertFalse(runtime.armed)
-        self.assertEqual(await runtime.consent_store.async_load(), {})
+        self.assertEqual(await runtime.consent_store.async_load(), {"journal_initialized": True})
         self.assertEqual(backend.writes, 0)
         await runtime.authorize("admin")
         self.assertEqual((await runtime.run(write=True)).registered, 1)

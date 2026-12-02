@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 import json
 import re
 from typing import Any, Protocol
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 OWNER = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")
 NAME = re.compile(r"[A-Za-z0-9_.-]+")
@@ -48,6 +48,13 @@ class AiohttpTransport:
         self.session = session
 
     async def get(self, url, headers):
+        parsed = urlsplit(url)
+        if (parsed.scheme != "https" or parsed.netloc not in
+                {"api.github.com", "raw.githubusercontent.com", "data-v2.hacs.xyz"}
+                or parsed.fragment or any(ord(c) < 33 for c in url)):
+            raise DiscoveryError("Untrusted HTTP destination")
+        if parsed.netloc != "api.github.com" and any(k.casefold() == "authorization" for k in headers):
+            raise DiscoveryError("Credential destination refused")
         import aiohttp
 
         async with self.session.get(url, headers=headers, allow_redirects=False,
@@ -150,11 +157,11 @@ def _identity(row, owner):
     if not isinstance(row, dict):
         raise DiscoveryError("Malformed repository metadata")
     rid, full = row.get("id"), row.get("full_name")
-    if type(rid) is not int or rid <= 0 or not isinstance(full, str):
+    if type(rid) is not int or not 0 < rid < 10**24 or not isinstance(full, str):
         raise DiscoveryError("Missing repository identity")
     parts = full.split("/")
     if (len(parts) != 2 or parts[0].casefold() != owner.casefold()
-            or not NAME.fullmatch(parts[1]) or parts[1] in {".", ".."}):
+            or len(parts[1]) > 100 or not NAME.fullmatch(parts[1]) or parts[1] in {".", ".."}):
         raise DiscoveryError("Unexpected repository owner or name")
     return rid, full
 
@@ -178,7 +185,8 @@ async def repositories(client: GitHub, source: Subscription, max_pages=100):
             if rid in seen:
                 raise DiscoveryError("Repository listing changed during pagination; retry")
             seen.add(rid)
-            rows.append(row)
+            rows.append({k: row[k] for k in ("id", "full_name", "private", "visibility",
+                        "archived", "disabled", "fork", "topics", "default_branch") if k in row})
         if len(batch) < 100:
             return rows
     raise DiscoveryError("Pagination limit reached; scan incomplete")

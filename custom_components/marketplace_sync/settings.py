@@ -1,5 +1,5 @@
 """Validate and fingerprint configuration independently of Home Assistant."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import json
 
@@ -13,7 +13,7 @@ from .registration import valid_name
 class Settings:
     subscriptions: tuple[Subscription, ...]
     interval_hours: int
-    token: str
+    token: str = field(repr=False)
     revision: str = ""
     catalogues: tuple[str, ...] = ()
     topic: str | None = None
@@ -60,7 +60,7 @@ def parse_settings(data):
     topic = data["topic"].strip() or None
     Subscription("example", required_topic=topic, include_forks=data["include_forks"], excluded=excluded)
     token = data["github_token"].strip()
-    if len(token) > 512 or any(c.isspace() for c in token):
+    if len(token) > 512 or any(not 33 <= ord(c) <= 126 for c in token):
         raise ValueError("Invalid GitHub token")
     revision = data.get("revision", "")
     if not isinstance(revision, str) or len(revision) > 64:

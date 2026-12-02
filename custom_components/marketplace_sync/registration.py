@@ -64,6 +64,13 @@ class MemoryJournal:
 
     def __init__(self):
         self.values: dict[int, str] = {}
+        self.nonce = None
+
+    async def authorization_nonce(self):
+        return self.nonce
+
+    async def set_authorization_nonce(self, nonce):
+        self.nonce = nonce
 
     async def load(self):
         return dict(self.values)
@@ -77,11 +84,11 @@ def valid_name(value):
         return False
     parts = value.split("/")
     return (len(parts) == 2 and bool(OWNER.fullmatch(parts[0]))
-            and bool(NAME.fullmatch(parts[1])) and parts[1] not in {".", ".."})
+            and len(parts[1]) <= 100 and bool(NAME.fullmatch(parts[1])) and parts[1] not in {".", ".."})
 
 
 def valid_candidate(c):
-    return (type(c.repository_id) is int and c.repository_id > 0
+    return (type(c.repository_id) is int and 0 < c.repository_id < 10**24
             and valid_name(c.full_name) and c.category in CATEGORIES
             and (c.category != "integration" or
                  isinstance(c.domain, str) and bool(DOMAIN.fullmatch(c.domain))))

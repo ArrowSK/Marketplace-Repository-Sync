@@ -3,6 +3,7 @@ import asyncio
 from collections import Counter
 from dataclasses import dataclass, replace
 from datetime import datetime
+from uuid import uuid4
 
 from .discovery import DiscoveryError, RateLimited, scan
 from .discovery_cache import DiscoveryCache
@@ -53,6 +54,7 @@ class Runtime:
         self.status = Status()
         self.closed = False
         self.record = None
+        self._nonce = None
         self._active = None
 
     def publish(self, status):
@@ -64,10 +66,15 @@ class Runtime:
         return (authorized(self.record, self.settings)
                 and self.record.get("entry_id") == self.entry_id
                 and isinstance(self.record.get("backend_scope"), str)
-                and bool(self.record["backend_scope"]))
+                and bool(self.record["backend_scope"])
+                and isinstance(self._nonce, str)
+                and self.record.get("nonce") == self._nonce)
 
     async def load(self):
         self.record = await self.consent_store.async_load()
+        if hasattr(self.journal, "require_existing") and isinstance(self.record, dict) and self.record.get("journal_initialized") is True:
+            self.journal.require_existing = True
+        self._nonce = await self.journal.authorization_nonce()
         try:
             cached = await self.cache.load()
         except Blocked:
@@ -81,6 +88,9 @@ class Runtime:
                                  cache_state="current" if cached.fresh else "stale",
                                  cache_entries=len(cached.candidates), cache_bytes=cached.size)
 
+    async def authorization_current(self):
+        return self.armed and await self.journal.authorization_nonce() == self._nonce and self.armed
+
     async def authorize(self, user_id):
         async with self.lock:
             if self.closed or not user_id or await self.admin(user_id) is not True:
@@ -88,10 +98,15 @@ class Runtime:
             # Backend readiness, warning and feeds must be checked before arming.
             backend = await self.backend_factory(user_id, (), self.settings)
             await backend.snapshot()
-            record = {"user_id": user_id, "fingerprint": self.settings.fingerprint,
+            self.record = None
+            self._nonce = None
+            nonce = uuid4().hex
+            await self.journal.set_authorization_nonce(nonce)
+            record = {"nonce": nonce, "journal_initialized": True, "user_id": user_id, "fingerprint": self.settings.fingerprint,
                       "entry_id": self.entry_id, "backend_scope": backend.authorization_scope}
             await self.consent_store.async_save(record)
             self.record = record
+            self._nonce = nonce
             self.changed()
 
     async def revoke(self, user_id=None):
@@ -99,10 +114,15 @@ class Runtime:
             raise Blocked("admin_required")
         # Invalidate before waiting; prevent future writes during a current scan.
         self.record = None
+        self._nonce = None
         async with self.lock:
             self.record = None
-            await self.consent_store.async_save({})
-            self.changed()
+            self._nonce = None
+            try:
+                await self.journal.set_authorization_nonce(None)
+            finally:
+                await self.consent_store.async_save({"journal_initialized": True})
+                self.changed()
 
     async def run(self, *, write=False, user_id=None):
         async with self.lock:
@@ -150,9 +170,11 @@ class Runtime:
                         if write:
                             raise
                 if backend is not None:
-                    if write and (not self.armed or self.record["backend_scope"] != backend.authorization_scope):
+                    if write and (not await self.authorization_current() or self.record["backend_scope"] != backend.authorization_scope):
                         self.record = None
-                        await self.consent_store.async_save({})
+                        self._nonce = None
+                        await self.journal.set_authorization_nonce(None)
+                        await self.consent_store.async_save({"journal_initialized": True})
                         raise Blocked("backend_reauthorization_required")
                     report = await Reconciler(backend, self.journal).run(candidates, register=write)
                     counts = Counter(o.status for o in report.outcomes)

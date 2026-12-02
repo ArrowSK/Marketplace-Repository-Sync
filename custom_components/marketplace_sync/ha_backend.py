@@ -8,9 +8,10 @@ from homeassistant.loader import async_get_custom_components, async_get_integrat
 from homeassistant.core import CoreState
 
 from .backends import NativeBackend, supported_backend, check_contract
-from .discovery import GitHub
+from .discovery import GitHub, AiohttpTransport
+from .safety_feed import fetch_safety_names
 from .catalogue import current_membership
-from .registration import Blocked, valid_name
+from .registration import Blocked
 from .settings import authorized
 
 
@@ -49,26 +50,8 @@ def local_domains(core_dir, custom_dir):
 
 
 async def safety_names(kind, manager, session):
-    # Independent client: never consume or reset native client's ETag state.
-    if kind == "marketplace":
-        from homeassistant.components.marketplace.data_client import CatalogClient
-        client = CatalogClient(session, "Marketplace-Repository-Sync", manager.endpoints)
-        removed = await client.async_get_removed()
-        critical = await client.async_get_critical()
-    else:
-        from custom_components.hacs.data_client import HacsDataClient
-        client = HacsDataClient(session, "Marketplace-Repository-Sync")
-        removed = await client.get_data("removed", validate=True)
-        critical = await client.get_data("critical", validate=True)
-    names = set()
-    for rows in (removed, critical):
-        if not isinstance(rows, list):
-            raise Blocked("invalid_safety_feed")
-        for row in rows:
-            if not isinstance(row, dict) or not valid_name(row.get("repository")):
-                raise Blocked("invalid_safety_feed")
-            names.add(row["repository"])
-    return names
+    # Shared canonical feed, independently fetched, without native filtering.
+    return await fetch_safety_names(AiohttpTransport(session))
 
 
 async def build_backend(hass, session, github, runtime, user_id, candidates, settings, current_settings):
@@ -113,7 +96,9 @@ async def build_backend(hass, session, github, runtime, user_id, candidates, set
         return (not runtime.closed and candidate in approved and runtime.armed
                 and authorized(runtime.record, settings)
                 and current_settings() == settings
-                and runtime.record["user_id"] == principal)
+                and runtime.record["user_id"] == principal
+                and runtime.record["backend_scope"] == backend.authorization_scope
+                and await runtime.authorization_current())
 
     async def identity(candidate):
         # Uncached public metadata and manifests; compare the complete candidate.
@@ -133,5 +118,5 @@ async def build_backend(hass, session, github, runtime, user_id, candidates, set
     entries = hass.config_entries.async_loaded_entries(kind)
     if len(entries) != 1:
         raise Blocked("backend_not_ready")
-    backend.authorization_scope = f"{kind}:contract-v1:{entries[0].entry_id}"
+    backend.authorization_scope = f"{kind}:contract-v2:{entries[0].entry_id}"
     return backend
