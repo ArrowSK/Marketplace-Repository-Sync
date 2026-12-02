@@ -8,7 +8,8 @@ from homeassistant.loader import async_get_custom_components, async_get_integrat
 from homeassistant.core import CoreState
 
 from .backends import NativeBackend, MARKETPLACE_TESTED_CONTRACT, HACS_TESTED_CONTRACT
-from .discovery import GitHub, classify
+from .discovery import GitHub
+from .catalogue import current_membership
 from .registration import Blocked, valid_name
 from .settings import authorized
 
@@ -116,12 +117,7 @@ async def build_backend(hass, session, github, runtime, user_id, candidates, set
         row = await fresh.get("/repos/" + candidate.full_name)
         if not isinstance(row, dict) or row.get("id") != candidate.repository_id:
             return False
-        for source in settings.subscriptions:
-            if candidate.full_name.split("/")[0].casefold() == source.owner.casefold():
-                current = await classify(fresh, row, source)
-                if current == candidate:
-                    return True
-        return False
+        return await current_membership(fresh, runtime.catalogue_loader, settings, candidate, row)
 
     async def check_admin(principal):
         return await admin(hass, principal)

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "repositories": [
+    "basnijholt/adaptive-lighting",
+    {
+      "repository": "custom-components/ble_monitor",
+      "category": "integration"
+    }
+  ]
+}

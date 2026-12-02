@@ -13,6 +13,7 @@ from .settings import parse_settings
 async def async_setup(hass, config):
     """Register admin-only actions, including explicit user-context enforcement."""
     from homeassistant.exceptions import HomeAssistantError
+    from homeassistant.core import SupportsResponse
     from homeassistant.helpers.service import async_register_admin_service
     from .schema import schema as vol
     from .ha_backend import admin
@@ -31,6 +32,8 @@ async def async_setup(hass, config):
                 await runtime.authorize(user_id)
             elif call.service == "revoke":
                 await runtime.revoke(user_id)
+            elif call.service == "export_catalogue":
+                return await runtime.export(user_id)
             elif call.service == "sync":
                 status = await runtime.run(write=True, user_id=user_id)
                 if status.state != "complete":
@@ -38,9 +41,10 @@ async def async_setup(hass, config):
         except Blocked as exc:
             raise HomeAssistantError(str(exc)) from exc
 
-    for service in ("authorize", "revoke", "sync"):
+    for service in ("authorize", "revoke", "sync", "export_catalogue"):
         schema = vol.Schema({vol.Required("confirm"): bool}) if service == "authorize" else vol.Schema({})
-        async_register_admin_service(hass, DOMAIN, service, handle, schema=schema)
+        async_register_admin_service(hass, DOMAIN, service, handle, schema=schema,
+                                     supports_response=SupportsResponse.ONLY if service == "export_catalogue" else SupportsResponse.NONE)
     return True
 
 

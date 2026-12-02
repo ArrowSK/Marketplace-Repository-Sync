@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Repository subscriptions",
-        "description": "Add one user:NAME or org:NAME per line. Preview is enabled by default; authorize registration separately after setup.",
+        "description": "Add one user:NAME or org:NAME per line. Preview is enabled by default; authorize registration separately after setup. You may use GitHub accounts, public raw GitHub JSON catalogues, or both. Filters apply to all sources.",
         "data": {
           "sources": "GitHub subscriptions",
           "topic": "Required GitHub topic (optional)",
@@ -11,12 +11,13 @@
           "include_forks": "Include forks",
           "interval_hours": "Scan interval (hours)",
           "github_token": "Optional public-read GitHub token",
-          "clear_token": "Clear saved GitHub token"
+          "clear_token": "Clear saved GitHub token",
+          "catalogues": "Public GitHub raw JSON catalogue URLs (one per line)"
         }
       }
     },
     "error": {
-      "invalid_settings": "Check the subscription format, topic, exclusions and interval."
+      "invalid_settings": "Check the subscriptions, catalogue URLs, topic, exclusions and interval."
     },
     "abort": {
       "already_configured": "Marketplace Repository Sync is already configured."
@@ -26,7 +27,7 @@
     "step": {
       "init": {
         "title": "Repository subscriptions",
-        "description": "Changes disable automatic registration until an administrator authorizes it again. Leave token blank to retain it.",
+        "description": "Changes disable automatic registration until an administrator authorizes it again. Leave token blank to retain it. You may use GitHub accounts, public raw GitHub JSON catalogues, or both. Filters apply to all sources.",
         "data": {
           "sources": "GitHub subscriptions",
           "topic": "Required GitHub topic (optional)",
@@ -34,12 +35,13 @@
           "include_forks": "Include forks",
           "interval_hours": "Scan interval (hours)",
           "github_token": "Optional public-read GitHub token",
-          "clear_token": "Clear saved GitHub token"
+          "clear_token": "Clear saved GitHub token",
+          "catalogues": "Public GitHub raw JSON catalogue URLs (one per line)"
         }
       }
     },
     "error": {
-      "invalid_settings": "Check the subscription format, topic, exclusions and interval."
+      "invalid_settings": "Check the subscriptions, catalogue URLs, topic, exclusions and interval."
     }
   },
   "entity": {
@@ -102,6 +104,10 @@
     "sync": {
       "name": "Synchronize now",
       "description": "Register eligible repositories using the existing administrator authorization."
+    },
+    "export_catalogue": {
+      "name": "Export discovery catalogue",
+      "description": "Return a JSON-compatible catalogue of structurally eligible repositories from the latest successful scan. No installation or registration."
     }
   }
 }

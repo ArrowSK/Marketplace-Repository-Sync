@@ -11,13 +11,13 @@
   </p>
   <p>
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/releases"><strong>Releases</strong></a> ·
-    <a href="docs/checkpoint-4.md"><strong>Development</strong></a> ·
+    <a href="docs/checkpoint-5.md"><strong>Development</strong></a> ·
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/issues/new"><strong>Report an issue</strong></a> ·
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync"><strong>GitHub</strong></a>
   </p>
 </div>
 
-> **Pre-release software.** Checkpoints 1–4 contain development code only. No installation instructions or production compatibility claims until a stable release is ready for runtime testing.
+> **Pre-release software.** Checkpoints 1–5 contain development code only. No installation instructions or production compatibility claims until a stable release is ready for runtime testing.
 
 ## Why this project?
 
@@ -42,7 +42,11 @@ flowchart LR
 | Registration and reconciliation engine | Implemented offline; native runtime validation pending |
 | Automatic scheduled registration | Implemented; runtime validation pending |
 | HA configuration, diagnostics and manual sync | Implemented; runtime validation pending |
-| JSON catalogue subscriptions | Planned |
+| JSON catalogue subscriptions and export | Implemented; runtime validation pending |
+
+## Curated catalogues
+
+Subscribe to public JSON files on raw.githubusercontent.com as well as GitHub accounts. A catalogue can contain repositories from many developers. See the [example](examples/catalogue.json), [schema](docs/catalogue.schema.json) and [catalogue guide](docs/checkpoint-5.md). Global topic, fork and exclusion filters apply to all sources. Automatic registration remains opt-in; catalogue changes do not install or remove anything.
 
 ## Safety by design
 
@@ -56,6 +60,7 @@ Discovery is read-only and provisional; a candidate is not a guarantee of native
 - [Checkpoint 2: discovery](docs/checkpoint-2.md)
 - [Checkpoint 3: safe registration and reconciliation](docs/checkpoint-3.md)
 - [Checkpoint 4: native Home Assistant integration](docs/checkpoint-4.md)
+- [Checkpoint 5: curated catalogue subscriptions](docs/checkpoint-5.md)
 - [Agent and contributor instructions](AGENTS.md)
 
 ```bash

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from .discovery import RateLimited, scan
+from .catalogue import CatalogueClient, scan_catalogues, export_catalogue
 from .registration import Blocked, Reconciler
 from .settings import authorized
 
@@ -27,7 +28,7 @@ class Status:
 
 class Runtime:
     def __init__(self, settings, client, journal, consent_store, backend_factory, admin,
-                 changed, discover=scan, *, entry_id, registered=None):
+                 changed, discover=scan, *, entry_id, registered=None, catalogue_loader=None, catalogue_scan=scan_catalogues):
         self.entry_id = entry_id
         self.settings = settings
         self.client = client
@@ -38,6 +39,9 @@ class Runtime:
         self.changed = changed
         self.registered = registered or (lambda names, backend: None)
         self.discover = discover
+        self.catalogue_loader = catalogue_loader or (CatalogueClient(client.transport) if settings.catalogues and client is not None else None)
+        self.catalogue_scan = catalogue_scan
+        self._export_candidates = None
         self.lock = asyncio.Lock()
         self.status = Status()
         self.closed = False
@@ -87,10 +91,13 @@ class Runtime:
             try:
                 if user_id is not None and await self.admin(user_id) is not True:
                     raise Blocked("admin_required")
+                self._export_candidates = None
                 self.publish(Status(state="scanning", last_scan=self.status.last_scan))
                 candidates = []
                 for source in self.settings.subscriptions:
                     candidates.extend(await self.discover(self.client, source))
+                if self.settings.catalogues:
+                    candidates.extend(await self.catalogue_scan(self.client, self.catalogue_loader, self.settings))
                 # A failed subscription raises before any registration.
                 principal = self.record.get("user_id") if self.armed else None
                 if write and (not principal or await self.admin(principal) is not True):
@@ -114,6 +121,7 @@ class Runtime:
                     counts["ready"] = counts.pop("candidate", 0)
                     state = "preview"
                     reasons = Counter(c.reason for c in candidates if c.status == "review")
+                self._export_candidates = tuple(candidates)
                 self.publish(Status(state=state, discovered=len({c.repository_id for c in candidates}),
                                     eligible=counts["ready"], registered=counts["registered"],
                                     existing=counts["existing"], review=counts["review"],
@@ -131,6 +139,14 @@ class Runtime:
             finally:
                 self._active = None
             return self.status
+
+    async def export(self, user_id):
+        async with self.lock:
+            if self.closed or not user_id or await self.admin(user_id) is not True:
+                raise Blocked("admin_required")
+            if self._export_candidates is None:
+                raise Blocked("successful_scan_required")
+            return export_catalogue(self._export_candidates)
 
     async def close(self):
         self.closed = True

@@ -14,7 +14,9 @@ def schema(data):
     values = DEFAULTS | dict(data)
     # Do not echo a saved GitHub token back into a form.
     return vol.Schema({
-        vol.Required("sources", default=values["sources"]): selector.TextSelector(
+        vol.Optional("sources", default=values["sources"]): selector.TextSelector(
+            selector.TextSelectorConfig(multiline=True)),
+        vol.Optional("catalogues", default=values["catalogues"]): selector.TextSelector(
             selector.TextSelectorConfig(multiline=True)),
         vol.Optional("topic", default=values["topic"]): str,
         vol.Optional("exclude", default=values["exclude"]): selector.TextSelector(

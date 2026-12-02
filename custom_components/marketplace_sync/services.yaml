@@ -6,3 +6,4 @@ authorize:
         boolean:
 revoke:
 sync:
+export_catalogue:
