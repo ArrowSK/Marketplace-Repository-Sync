@@ -18,7 +18,7 @@
   </p>
 </div>
 
-> **Pre-release software.** Version 1.1.0 adds four languages and forward-compatible backend detection. Runtime compatibility remains pending. Do not install from main or use a published release without controlled validation.
+> **Pre-release software.** Version 1.1.1 includes security hardening, four languages and forward-compatible backend detection. Runtime compatibility remains pending. Do not install from main or use a published release without controlled validation.
 
 ## Why this project?
 
@@ -56,7 +56,7 @@ Subscribe to public JSON files on raw.githubusercontent.com as well as GitHub ac
 
 ## Compatibility and installation
 
-Minimum Core 2026.8.0; native Marketplace from 2026.11.0, legacy HACS from 2.0.5. No maximum version or per-release allowlist. Runtime capability checks fail closed on incompatible native APIs. Compatible upgrades do not require reauthorization; store replacement or changed settings do. English, Hungarian, Russian and Ukrainian follow Home Assistant's UI language. Diagnostic codes remain stable for troubleshooting. See the [controlled installation guide](docs/installation.md), [release gate](docs/checkpoint-6.md), [changelog](CHANGELOG.md) and [security policy](SECURITY.md).
+Minimum Core 2026.8.0; native Marketplace from 2026.11.0, legacy HACS from 2.0.5. No maximum version or per-release allowlist. Runtime capability checks fail closed on incompatible native APIs. Compatible upgrades do not require reauthorization; store replacement or changed settings do. English, Hungarian, Russian and Ukrainian follow Home Assistant's UI language. Diagnostic codes remain stable for troubleshooting. See the [controlled installation guide](docs/installation.md), [release gate](docs/checkpoint-6.md), [changelog](CHANGELOG.md) and [security policy](SECURITY.md). Use the latest security release for controlled testing.
 
 ## Safety by design
 

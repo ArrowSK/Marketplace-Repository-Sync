@@ -104,12 +104,15 @@ async def probe(call, name, category=None, register=False):
 async def live(args):
     import aiohttp
 
-    url = endpoint(args.url, args.allow_insecure_http)
+    from yarl import URL
+    url = endpoint(args.url, False)
     token = getpass.getpass("Temporary HA admin token: ")
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as session:
         async with session.ws_connect(url, max_msg_size=32 * 1024 * 1024) as ws:
             async def receive():
                 return await asyncio.wait_for(ws.receive_json(), timeout=60)
+            if ws._response.url.origin() != URL(url).origin():
+                raise Refused("redirected_endpoint")
             hello = await receive()
             if hello.get("type") != "auth_required":
                 raise Refused("unexpected_auth_handshake")
@@ -204,15 +207,15 @@ def main():
     parser.add_argument("--category", choices=sorted(LEGACY))
     parser.add_argument("--register", action="store_true",
                         help="Register one repository on an isolated test instance only")
-    parser.add_argument("--allow-insecure-http", action="store_true")
+    parser.add_argument("--allow-insecure-http", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.self_test:
         suite = unittest.defaultTestLoader.loadTestsFromTestCase(Tests)
         return 0 if unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful() else 1
     if not args.url or not args.repository:
         parser.error("--url and --repository are required")
-    if args.register and input("Isolated test instance? Type REGISTER to continue: ") != "REGISTER":
-        return 1
+    if args.register:
+        parser.error("Live probe is read-only; use the integration for authorized registration.")
     try:
         asyncio.run(live(args))
     except Refused as exc:

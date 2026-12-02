@@ -116,7 +116,15 @@ async def async_unload_entry(hass, entry):
 async def async_remove_entry(hass, entry):
     from homeassistant.helpers.storage import Store
     from .verified_store import VerifiedStore
-    # Retain the journal, revoke consent and clear the disposable discovery cache.
+    from .journal import StoreJournal
+    # Retain the journal, revoke its authorization nonce and keep the initialization marker.
     # Never touch any native-store repositories.
     await VerifiedStore(hass, Store(hass, 1, DOMAIN + ".discovery", private=True, atomic_writes=True)).async_save({})
-    await VerifiedStore(hass, Store(hass, 1, DOMAIN + ".consent", private=True, atomic_writes=True)).async_save({})
+    journal = StoreJournal(VerifiedStore(hass, Store(hass, 1, DOMAIN + ".journal", private=True, atomic_writes=True)))
+    consent = VerifiedStore(hass, Store(hass, 1, DOMAIN + ".consent", private=True, atomic_writes=True))
+    old = await consent.async_load()
+    journal.require_existing = bool(old and old.get("journal_initialized") is True)
+    try:
+        await journal.set_authorization_nonce(None)
+    finally:
+        await consent.async_save({"journal_initialized": True})

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1 — security hardening
+
+- Strict, bounded canonical safety-feed reads; no silent filtering or redirect following.
+- Durable authorization nonce tied to the recovery journal; missing initialized journal blocks registration.
+- Restrict credential destinations; suppress tokens from object representations; bound stored data and preview frequency.
+- Development probe live mode is read-only.
+- One-time reauthorization for the updated security contract.
+
 ## 1.1.0
 
 - English, Hungarian, Russian and Ukrainian UI translations, including diagnostic state labels and action messages.
