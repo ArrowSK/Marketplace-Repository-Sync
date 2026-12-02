@@ -1,0 +1,137 @@
+"""Offline settings, scheduling decisions and authorization regression tests."""
+import asyncio
+import unittest
+
+from custom_components.marketplace_sync.discovery import Candidate, RateLimited
+from custom_components.marketplace_sync.registration import Blocked, Entry, MemoryJournal, Snapshot
+from custom_components.marketplace_sync.runtime import Runtime
+from custom_components.marketplace_sync.settings import parse_settings
+
+C = Candidate(1, "ArrowSK/Test", "candidate", "native_validation_required", "integration", "test")
+
+
+class Store:
+    def __init__(self):
+        self.data = None
+    async def async_load(self):
+        return self.data
+    async def async_save(self, data):
+        self.data = dict(data)
+
+
+class Backend:
+    kind = "marketplace"
+    def __init__(self):
+        self.entries = []
+        self.writes = 0
+    async def snapshot(self):
+        return Snapshot(tuple(self.entries), frozenset(), frozenset(), frozenset({"integration"}))
+    async def validate(self, candidate):
+        pass
+    async def register(self, candidate):
+        self.writes += 1
+        self.entries.append(Entry(candidate.repository_id, candidate.full_name,
+                                  candidate.category, candidate.domain, False))
+    async def persist(self):
+        pass
+
+
+def make_runtime(settings=None, store=None, discover=None, entry_id="test"):
+    backend = Backend()
+    if store is None:
+        store = Store()
+    async def factory(*args):
+        return backend
+    async def admin(user):
+        return user == "admin"
+    async def default_discover(*args):
+        return (C,)
+    runtime = Runtime(settings or parse_settings({"sources":"ArrowSK"}), None,
+                      MemoryJournal(), store, factory, admin, lambda: None,
+                      discover or default_discover, entry_id=entry_id)
+    return runtime, backend, store
+
+
+class SettingsTests(unittest.TestCase):
+    def test_multi_source_and_dedup(self):
+        settings = parse_settings({"sources":"ArrowSK\nuser:arrowsk\norg:Example",
+                                   "topic":"marketplace-sync", "exclude":"ArrowSK/Test"})
+        self.assertEqual(len(settings.subscriptions), 2)
+        self.assertTrue(all(s.required_topic == "marketplace-sync" for s in settings.subscriptions))
+        self.assertTrue(all("arrowsk/test" in s.excluded for s in settings.subscriptions))
+    def test_invalid_settings(self):
+        for data in ({"sources":""}, {"sources":"url:https://example.com"},
+                     {"sources":"ArrowSK","exclude":"../bad"},
+                     {"sources":"ArrowSK","interval_hours":0},
+                     {"sources":"ArrowSK","github_token":"bad token"}):
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                parse_settings(data)
+    def test_fingerprint_changes_with_scope(self):
+        a = parse_settings({"sources":"ArrowSK"})
+        b = parse_settings({"sources":"ArrowSK","topic":"ha"})
+        self.assertNotEqual(a.fingerprint, b.fingerprint)
+        self.assertEqual(a.fingerprint, parse_settings({"sources":"user:arrowsk"}).fingerprint)
+
+
+class RuntimeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_preview_default(self):
+        runtime, backend, _ = make_runtime()
+        await runtime.load()
+        self.assertFalse(runtime.armed)
+        self.assertEqual((await runtime.run()).state, "preview")
+        self.assertEqual(backend.writes, 0)
+    async def test_authorize_and_sync(self):
+        runtime, backend, store = make_runtime()
+        await runtime.authorize("admin")
+        self.assertTrue(runtime.armed)
+        self.assertEqual(store.data["entry_id"], "test")
+        self.assertEqual((await runtime.run(write=True)).registered, 1)
+        self.assertEqual((await runtime.run(write=True)).existing, 1)
+        self.assertEqual(backend.writes, 1)
+        await runtime.revoke("admin")
+        self.assertFalse(runtime.armed)
+        self.assertEqual((await runtime.run(write=True)).state, "blocked")
+    async def test_no_admin(self):
+        runtime, backend, _ = make_runtime()
+        with self.assertRaises(Blocked):
+            await runtime.authorize("not-admin")
+        self.assertEqual(backend.writes, 0)
+    async def test_scope_and_entry_replacement(self):
+        runtime, _, store = make_runtime()
+        await runtime.authorize("admin")
+        changed, _, _ = make_runtime(parse_settings({"sources":"Different"}), store)
+        await changed.load()
+        self.assertFalse(changed.armed)
+        new, _, _ = make_runtime(store=store, entry_id="new")
+        await new.load()
+        self.assertFalse(new.armed)
+        same, _, _ = make_runtime(store=store)
+        await same.load()
+        self.assertTrue(same.armed)
+    async def test_armed_preview_is_read_only(self):
+        runtime, backend, _ = make_runtime()
+        await runtime.authorize("admin")
+        self.assertEqual((await runtime.run(write=False)).eligible, 1)
+        self.assertEqual(backend.writes, 0)
+    async def test_partial_discovery_prevents_registration(self):
+        async def discover(client, source):
+            if source.owner == "Second":
+                raise RateLimited()
+            return (C,)
+        runtime, backend, _ = make_runtime(parse_settings({"sources":"ArrowSK\nSecond"}), discover=discover)
+        await runtime.authorize("admin")
+        self.assertEqual((await runtime.run(write=True)).state, "rate_limited")
+        self.assertEqual(backend.writes, 0)
+    async def test_unload_cancels_scan(self):
+        started = asyncio.Event()
+        async def discover(*args):
+            started.set()
+            await asyncio.Event().wait()
+        runtime, backend, _ = make_runtime(discover=discover)
+        task = asyncio.create_task(runtime.run())
+        await started.wait()
+        await runtime.close()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertEqual(backend.writes, 0)
+        self.assertTrue(runtime.closed)

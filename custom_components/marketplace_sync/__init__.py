@@ -1,18 +1,9 @@
 """Native Home Assistant lifecycle for Marketplace Repository Sync."""
 from datetime import timedelta
 
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.event import async_track_time_interval
-from homeassistant.helpers.service import async_register_admin_service
-from homeassistant.helpers.storage import Store
-import voluptuous as vol
 
 from .const import DOMAIN, PLATFORMS
 from .discovery import GitHub, AiohttpTransport
-from .ha_backend import admin, build_backend
 from .journal import StoreJournal
 from .registration import Blocked
 from .runtime import Runtime
@@ -21,6 +12,10 @@ from .settings import parse_settings
 
 async def async_setup(hass, config):
     """Register admin-only actions, including explicit user-context enforcement."""
+    from homeassistant.exceptions import HomeAssistantError
+    from homeassistant.helpers.service import async_register_admin_service
+    import voluptuous as vol
+    from .ha_backend import admin
     async def handle(call):
         user_id = call.context.user_id
         if not user_id or call.context.parent_id or not await admin(hass, user_id):
@@ -49,7 +44,13 @@ async def async_setup(hass, config):
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry):
+async def async_setup_entry(hass, entry):
+    from homeassistant.core import callback
+    from homeassistant.helpers.aiohttp_client import async_get_clientsession
+    from homeassistant.helpers.dispatcher import async_dispatcher_send
+    from homeassistant.helpers.event import async_track_time_interval
+    from homeassistant.helpers.storage import Store
+    from .ha_backend import admin, build_backend
     if len(hass.config_entries.async_entries(DOMAIN)) != 1:
         return False
     settings = parse_settings(dict(entry.data) | dict(entry.options))
@@ -69,20 +70,9 @@ async def async_setup_entry(hass: HomeAssistant, entry):
     def changed():
         async_dispatcher_send(hass, DOMAIN + "_" + entry.entry_id)
 
-    runtime = Runtime(settings, github, journal, consent, factory, check_admin, changed)
+    runtime = Runtime(settings, github, journal, consent, factory, check_admin, changed, entry_id=entry.entry_id)
     await runtime.load()
     entry.runtime_data = runtime
-    # Authorization is scoped to the current config entry as well as settings.
-    if isinstance(runtime.record, dict) and runtime.record.get("entry_id") != entry.entry_id:
-        await runtime.revoke()
-    original_authorize = runtime.authorize
-
-    async def scoped_authorize(user_id):
-        await original_authorize(user_id)
-        runtime.record = dict(runtime.record, entry_id=entry.entry_id)
-        await consent.async_save(runtime.record)
-
-    runtime.authorize = scoped_authorize
 
     async def update_listener(hass, entry):
         # Every options change invalidates authorization, including token changes.
@@ -106,5 +96,6 @@ async def async_unload_entry(hass, entry):
 
 
 async def async_remove_entry(hass, entry):
+    from homeassistant.helpers.storage import Store
     # Retain the journal, revoke consent. Never touch any store repositories.
     await Store(hass, 1, DOMAIN + ".consent", private=True, atomic_writes=True).async_save({})

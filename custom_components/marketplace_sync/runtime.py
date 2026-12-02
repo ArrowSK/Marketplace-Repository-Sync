@@ -26,7 +26,8 @@ class Status:
 
 class Runtime:
     def __init__(self, settings, client, journal, consent_store, backend_factory, admin,
-                 changed, discover=scan):
+                 changed, discover=scan, *, entry_id):
+        self.entry_id = entry_id
         self.settings = settings
         self.client = client
         self.journal = journal
@@ -47,7 +48,8 @@ class Runtime:
 
     @property
     def armed(self):
-        return authorized(self.record, self.settings)
+        return (authorized(self.record, self.settings)
+                and self.record.get("entry_id") == self.entry_id)
 
     async def load(self):
         self.record = await self.consent_store.async_load()
@@ -59,7 +61,8 @@ class Runtime:
             # Backend readiness, warning and feeds must be checked before arming.
             backend = await self.backend_factory(user_id, (), self.settings)
             await backend.snapshot()
-            record = {"user_id": user_id, "fingerprint": self.settings.fingerprint}
+            record = {"user_id": user_id, "fingerprint": self.settings.fingerprint,
+                      "entry_id": self.entry_id}
             await self.consent_store.async_save(record)
             self.record = record
             self.changed()
@@ -67,9 +70,10 @@ class Runtime:
     async def revoke(self, user_id=None):
         if user_id is not None and await self.admin(user_id) is not True:
             raise Blocked("admin_required")
-        # Invalidate first; any in-flight consent checks now fail.
+        # Invalidate before waiting; prevent future writes during a current scan.
         self.record = None
         async with self.lock:
+            self.record = None
             await self.consent_store.async_save({})
             self.changed()
 

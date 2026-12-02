@@ -11,13 +11,13 @@
   </p>
   <p>
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/releases"><strong>Releases</strong></a> ·
-    <a href="docs/checkpoint-3.md"><strong>Development</strong></a> ·
+    <a href="docs/checkpoint-4.md"><strong>Development</strong></a> ·
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/issues/new"><strong>Report an issue</strong></a> ·
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync"><strong>GitHub</strong></a>
   </p>
 </div>
 
-> **Pre-release software.** Checkpoints 1–3 contain development code only. No installation instructions or production compatibility claims until a stable release is ready for runtime testing.
+> **Pre-release software.** Checkpoints 1–4 contain development code only. No installation instructions or production compatibility claims until a stable release is ready for runtime testing.
 
 ## Why this project?
 
@@ -40,8 +40,8 @@ flowchart LR
 | Pagination, ETags, topic and fork filters | Implemented; see CI |
 | Candidate classification and domain conflict detection | Implemented; see limitations |
 | Registration and reconciliation engine | Implemented offline; native runtime validation pending |
-| Automatic scheduled registration | Planned |
-| HA configuration, diagnostics and manual sync | Planned |
+| Automatic scheduled registration | Implemented; runtime validation pending |
+| HA configuration, diagnostics and manual sync | Implemented; runtime validation pending |
 | JSON catalogue subscriptions | Planned |
 
 ## Safety by design
@@ -55,6 +55,7 @@ Discovery is read-only and provisional; a candidate is not a guarantee of native
 - [Checkpoint 1: native registration interfaces](docs/checkpoint-1.md)
 - [Checkpoint 2: discovery](docs/checkpoint-2.md)
 - [Checkpoint 3: safe registration and reconciliation](docs/checkpoint-3.md)
+- [Checkpoint 4: native Home Assistant integration](docs/checkpoint-4.md)
 - [Agent and contributor instructions](AGENTS.md)
 
 ```bash
