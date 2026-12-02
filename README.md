@@ -1,30 +1,74 @@
-# Marketplace Repository Sync
+<div align="center">
+  <img src="assets/icon.svg" width="112" height="112" alt="Marketplace Repository Sync icon">
+  <h1>Marketplace Repository Sync</h1>
+  <p><strong>Subscribe once. Discover new repositories automatically.</strong></p>
+  <p>Personal repository subscriptions for Home Assistant Marketplace and legacy HACS.</p>
+  <p>
+    <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/actions/workflows/checkpoint-1.yml"><img alt="Offline tests" src="https://github.com/ArrowSK/Marketplace-Repository-Sync/actions/workflows/checkpoint-1.yml/badge.svg"></a>
+    <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/releases"><img alt="Development status" src="https://img.shields.io/badge/status-in%20development-64748b?style=flat-square"></a>
+    <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/ArrowSK/Marketplace-Repository-Sync?style=flat-square"></a>
+    <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/issues"><img alt="GitHub issues" src="https://img.shields.io/github/issues/ArrowSK/Marketplace-Repository-Sync?style=flat-square"></a>
+  </p>
+  <p>
+    <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/releases"><strong>Releases</strong></a> ·
+    <a href="docs/checkpoint-2.md"><strong>Development</strong></a> ·
+    <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/issues/new"><strong>Report an issue</strong></a> ·
+    <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync"><strong>GitHub</strong></a>
+  </p>
+</div>
 
-Subscribe once to a collection of public GitHub repositories and keep Home Assistant Marketplace or legacy HACS populated with compatible projects. Installation, updates, removal and restart remain under the user's control.
+> **Pre-release software.** Checkpoints 1 and 2 contain development code only. No installation instructions or production compatibility claims until a stable release is ready for runtime testing.
 
-**Status:** checkpoint 1 — upstream source verified; live integration tests pending. This is not yet an installable Home Assistant integration.
+## Why this project?
 
-## Architecture and safety
+Adding a GitHub repository for every new Home Assistant integration is repetitive. Marketplace Repository Sync is designed to subscribe to a GitHub account, organization or curated catalogue and register eligible projects in the existing store, without moving or merging their source repositories.
 
-- Separate discovery, validation and store adapters. No fork of Marketplace or HACS.
-- Use native registration, not installation. Never modify store storage files or reset blocked/removed repositories.
-- Explicit subscriptions; dry-run before enabling writes; exclude archived/private/ambiguous projects; use GitHub repository IDs and case-insensitive names for deduplication.
-- Keep existing installations and configuration untouched.
-- Prefer an in-process adapter for production, contingent on preserving administrator authorization and versioned Marketplace warning acceptance. Do not silently bypass these checks or persist an additional admin token by default.
+```mermaid
+flowchart LR
+    A[GitHub subscriptions] --> B[Discover and filter]
+    B --> C[Validate candidates]
+    C --> D[Native store registration]
+    D --> E[User chooses what to install]
+```
 
-## Checkpoint 1
+## Features and status
 
-See [verified interfaces and acceptance criteria](docs/checkpoint-1.md) and [the registration probe](tools/probe.py).
+| Capability | Status |
+| --- | --- |
+| Marketplace and HACS registration contracts | Source verified; offline probe |
+| GitHub user and organization discovery | Implemented; see CI |
+| Pagination, ETags, topic and fork filters | Implemented; see CI |
+| Candidate classification and domain conflict detection | Implemented; see limitations |
+| Automatic scheduled registration | Planned |
+| HA configuration, diagnostics and manual sync | Planned |
+| JSON catalogue subscriptions | Planned |
 
-The probe is a standalone development tool, not the production integration. It defaults to read-only listing/detection; optional registration is for a disposable HA instance only. It prompts for the HA access token locally; do not share or commit it.
+## Safety by design
 
-Run offline tests with `python3 tools/probe.py --self-test`. Live probe instructions are in the checkpoint document.
+The synchronizer will register repositories only; it will never automatically install, update, uninstall, remove or replace integrations. Native Marketplace/HACS remains responsible for installation and version management. Third-party integrations are not security-reviewed merely because they are discovered. An administrator must explicitly authorize subscriptions and retain native security checks.
+
+Discovery is read-only and provisional; a candidate is not a guarantee of native compatibility. Existing installations and Home Assistant configuration remain untouched.
+
+## Development
+
+- [Checkpoint 1: native registration interfaces](docs/checkpoint-1.md)
+- [Checkpoint 2: discovery](docs/checkpoint-2.md)
+- [Agent and contributor instructions](AGENTS.md)
+
+```bash
+python tools/probe.py --self-test
+python -m unittest discover -s tests -v
+```
+
+The standalone registration probe is a development tool. Live Home Assistant testing is postponed until the stable release is ready and the maintainer authorizes it. No credentials are needed for offline tests.
 
 ## Roadmap
 
-1. Verify native registration contracts and prove behavior on both backends.
-2. Build GitHub discovery and eligibility engine.
-3. Build safe registration adapters and reconciliation.
-4. Implement config/options flows, coordinator, diagnostics and manual sync.
-5. Add curated catalogue subscriptions.
-6. Test migrations, retries, security and rate limits; release after staging validation.
+1. Native registration contract and offline proof of concept.
+2. GitHub discovery and eligibility engine.
+3. Safe registration adapters and reconciliation.
+4. Home Assistant config/options flow, coordinator, diagnostics.
+5. Curated catalogue subscriptions.
+6. Security, packaging, stable release and authorized runtime validation.
+
+Independent community project; not affiliated with or endorsed by Home Assistant or HACS.

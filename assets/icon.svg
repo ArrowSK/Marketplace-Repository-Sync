@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">Marketplace Repository Sync</title>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="#102B43"/>
+  <path d="M47 111 128 43l81 68v84a15 15 0 0 1-15 15H62a15 15 0 0 1-15-15z" fill="#164666" stroke="#38BDF8" stroke-width="8" stroke-linejoin="round"/>
+  <g fill="#E0F7FF" stroke="#102B43" stroke-width="4">
+    <rect x="66" y="116" width="39" height="30" rx="7"/><rect x="151" y="116" width="39" height="30" rx="7"/>
+    <rect x="109" y="163" width="39" height="30" rx="7"/>
+  </g>
+  <g fill="none" stroke="#5EEAD4" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M101 104a34 34 0 0 1 54-3l7 8"/><path d="M162 92v17h-17"/>
+    <path d="M155 151a34 34 0 0 1-54 3l-7-8"/><path d="M94 163v-17h17"/>
+  </g>
+</svg>

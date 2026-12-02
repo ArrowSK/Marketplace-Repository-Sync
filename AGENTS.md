@@ -1,0 +1,24 @@
+# Agent and contributor instructions
+
+## Project intent
+A subscription-based, registration-only Home Assistant Marketplace / legacy HACS synchronizer. Keep each source repository independent. The integration domain is marketplace_sync.
+
+## Non-negotiable safety
+- Do not install, update, uninstall, remove, restart Home Assistant, alter existing entities or modify Marketplace/HACS storage files. Registration is the only future store mutation.
+- No live Home Assistant testing, deployment or installation until the maintainer explicitly authorizes testing after the stable release candidate has passed offline/staging CI. Do not claim real HA compatibility before runtime validation.
+- Never bypass administrator checks, versioned Marketplace warnings, blocked/removed repositories, GitHub connection checks or native validation. No automatic warning acceptance.
+- Never persist or print a Home Assistant admin token by default. Never commit credentials, private URLs, real household configuration or personal information.
+- Treat remote GitHub content as untrusted data; never execute downloaded code. Use bounded asynchronous HTTPS calls with no redirects, rate-limit handling and no silent partial registration.
+- Registration must be idempotent by immutable repository ID and case-insensitive name, verify category and state after writes, preserve installed components and fail closed on ambiguity or unknown API.
+- No unrelated refactor. Compare last known-good implementation; make the smallest compatible change.
+
+## Development
+- Keep discovery pure and independently testable; use dependency injection for HTTP and HA adapters.
+- Preserve existing checkpoint contracts and inspect versioned upstream Marketplace/HACS source before changing adapters.
+- Run `python -m compileall -q custom_components tools tests`, `python tools/probe.py --self-test`, and `python -m unittest discover -s tests -v`.
+- Tests must use mocks/fixtures only at this stage. CI must never require the maintainer's credentials or a live HA instance.
+- Update README, architecture decisions, limitations and tests for each checkpoint. Keep branding assets original; no copied third-party logo or misleading official endorsement.
+- Use small coherent commits. Re-read GitHub CI results before claiming a pass. Do not publish a release or advertise an install badge until packaging and compatibility gates are complete.
+
+## Current stage
+Checkpoint 2: read-only discovery. Registration adapters, native HA setup, catalogue subscriptions, persistence and stable release are future checkpoints. See docs/checkpoint-1.md and docs/checkpoint-2.md.
