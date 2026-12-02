@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import inspect
 import re
+import time
 
 from .registration import Blocked, CATEGORIES, Entry, Snapshot, valid_name
 # Marketplace's native catalogue explicitly allows hyphens in integration
@@ -81,6 +82,7 @@ class NativeBackend:
         self.critical = critical
         self.identity = identity
         self._bound_manager = None
+        self._proof = None
         self.authorization_scope = f"{kind}:contract-v1"
 
     async def _checked(self):
@@ -145,29 +147,36 @@ class NativeBackend:
     async def snapshot(self):
         return await self._snapshot(await self._checked())
 
-    async def _authorized(self, c):
+    async def _authorized(self, c, *, identity=True):
         m = await self._checked()
         if await self.consent(self.user_id, c) is not True:
             raise Blocked("subscription_not_authorized")
         # Must fetch current public GitHub metadata without using stale identity.
-        if await self.identity(c) is not True:
+        if identity and await self.identity(c) is not True:
             raise Blocked("repository_identity_changed")
         if self.manager() is not m:
             raise Blocked("backend_changed")
         return m
 
     async def validate(self, c):
-        m = await self._authorized(c)
+        self._proof = None
+        m = await self._authorized(c, identity=False)
         if self.kind == "marketplace":
             detected = await m.async_detect_categories(c.full_name)
             if not isinstance(detected, list) or [str(x) for x in detected] != [c.category]:
                 raise Blocked("native_category_mismatch")
         # HACS 2.0.5 lacks detection; async_register_repository(check=True)
         # performs native validation before native insertion.
+        if await self._authorized(c) is not m:
+            raise Blocked("backend_changed")
+        self._proof = (c, time.monotonic())
 
     async def register(self, c):
         from .registration import plan
-        m = await self._authorized(c)
+        proof, self._proof = self._proof, None
+        if proof is None or proof[0] != c or time.monotonic()-proof[1] > 60:
+            raise Blocked("identity_proof_expired")
+        m = await self._authorized(c, identity=False)
         state = await self._snapshot(m)
         if plan((c,), state, {})[0].status != "ready":
             raise Blocked("native_state_changed")
@@ -175,6 +184,8 @@ class NativeBackend:
             raise Blocked("authorization_changed")
         if self.manager() is not m:
             raise Blocked("backend_changed")
+        if time.monotonic()-proof[1] > 60:
+            raise Blocked("identity_proof_expired")
         # No skip-list reset, no supplied repository ID, no check=False.
         errors = await m.async_register_repository(repository_full_name=c.full_name,
                                                    category=c.category, check=True)

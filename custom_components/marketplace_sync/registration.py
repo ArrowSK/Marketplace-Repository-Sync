@@ -6,7 +6,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Protocol
 
-from .discovery import Candidate, DOMAIN, NAME, OWNER
+from .discovery import Candidate, DOMAIN, NAME, OWNER, RateLimited
 
 CATEGORIES = frozenset({"integration", "plugin", "theme", "template"})
 
@@ -208,6 +208,10 @@ class Reconciler:
                     if current.status != "ready":
                         results.append(current)
                         continue
+                except RateLimited:
+                    results.append(Outcome(c, "deferred", "github_rate_limit"))
+                    halted = True
+                    continue
                 except Blocked as exc:
                     results.append(Outcome(c, "review", str(exc)))
                     halted = True

@@ -116,7 +116,7 @@ def policy(settings, owner):
     return Subscription(owner, "user", settings.topic, settings.include_forks, settings.excluded)
 
 
-async def inspect_entry(client, entry, settings, row=None):
+async def inspect_entry(client, entry, settings, row=None, *, fresh=False):
     if row is None:
         row = await client.get("/repos/" + entry.repository)
     if not isinstance(row, dict) or not valid_name(row.get("full_name")):
@@ -126,7 +126,7 @@ async def inspect_entry(client, entry, settings, row=None):
     rid = row.get("id")
     if type(rid) is not int or rid <= 0 or (entry.repository_id is not None and rid != entry.repository_id):
         raise DiscoveryError("catalogue_repository_id_changed")
-    result = await classify(client, row, policy(settings, entry.repository.split("/")[0]))
+    result = await classify(client, row, policy(settings, entry.repository.split("/")[0]), fresh=fresh)
     if result.status == "candidate" and entry.category is not None and result.category != entry.category:
         return replace(result, status="review", reason="catalogue_category_mismatch")
     return result
@@ -150,7 +150,7 @@ async def current_membership(client, loader, settings, candidate, row):
     matches = []
     for source in settings.subscriptions:
         if source.owner.casefold() == candidate.full_name.split("/")[0].casefold():
-            matches.append(await classify(client, row, source))
+            matches.append(await classify(client, row, source, fresh=True))
     total = 0
     for url in settings.catalogues:
         entries = await loader.get(url)
@@ -160,7 +160,7 @@ async def current_membership(client, loader, settings, candidate, row):
         for entry in entries:
             if (entry.repository.casefold() == candidate.full_name.casefold()
                     or entry.repository_id == candidate.repository_id):
-                matches.append(await inspect_entry(client, entry, settings, row))
+                matches.append(await inspect_entry(client, entry, settings, row, fresh=True))
     # A contradictory review result cannot be overridden by another subscription.
     return candidate in matches and all(c == candidate or c.status == "skipped" for c in matches)
 

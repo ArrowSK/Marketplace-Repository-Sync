@@ -76,11 +76,12 @@ class AiohttpTransport:
 class GitHub:
     """Conditional GET cache, scoped to one client and credential."""
 
-    def __init__(self, transport: Transport, token: str | None = None, cache_entries=128):
+    def __init__(self, transport: Transport, token: str | None = None, cache_entries=128, request_cache=None):
         if not 0 <= cache_entries <= 1024:
             raise ValueError("Invalid cache capacity")
         self.transport = transport
         self._token = token
+        self.request_cache = request_cache
         self.cache_entries = cache_entries
         self._cache: OrderedDict[str, tuple[str, bytes]] = OrderedDict()
         self._cache_bytes = 0
@@ -102,12 +103,19 @@ class GitHub:
         cached = self._cache.get(path)
         if cached:
             headers["If-None-Match"] = cached[0]
+        if self.request_cache is not None:
+            self.request_cache.check()
         status, response_headers, body = await self.transport.get(API + path, headers)
         h = {key.lower(): value for key, value in response_headers.items()}
         if status == 429 or (status == 403 and (
             h.get("x-ratelimit-remaining") == "0" or "retry-after" in h
         )):
-            raise RateLimited(h.get("retry-after"), h.get("x-ratelimit-reset"))
+            exc = RateLimited(h.get("retry-after"), h.get("x-ratelimit-reset"))
+            if self.request_cache is not None:
+                self.request_cache.limited(exc)
+            raise exc
+        if self.request_cache is not None:
+            self.request_cache.observe(h)
         if status == 304 and cached:
             self._cache.move_to_end(path)
             body = cached[1]
@@ -191,7 +199,7 @@ async def repositories(client: GitHub, source: Subscription, max_pages=100):
                 raise DiscoveryError("Repository listing changed during pagination; retry")
             seen.add(rid)
             rows.append({k: row[k] for k in ("id", "full_name", "private", "visibility",
-                        "archived", "disabled", "fork", "topics", "default_branch") if k in row})
+                        "archived", "disabled", "fork", "topics", "default_branch", "pushed_at") if k in row})
         if len(batch) < 100:
             return rows
     raise DiscoveryError("Pagination limit reached; scan incomplete")
@@ -250,19 +258,39 @@ async def _manifest(client, prefix, sha):
     return value
 
 
-async def classify(client, row, source):
+async def classify(client, row, source, *, fresh=False):
     rid, full = _identity(row, source.owner)
+    cache = getattr(client, "request_cache", None)
+    key = tree_key = None
+    pushed = row.get("pushed_at")
     def candidate(status, reason, category=None, domain=None):
-        return Candidate(rid, full, status, reason, category, domain)
+        result = Candidate(rid, full, status, reason, category, domain)
+        if cache is not None and key is not None and tree_key is not None and reason in (
+                "native_validation_required","invalid_hacs_name","invalid_content_in_root",
+                "invalid_filename","multiple_integration_manifests","invalid_integration_manifest",
+                "ambiguous_category","unresolved_category","missing_hacs_manifest"):
+            cache.remember(key,pushed,tree_key,result)
+        return result
     if reason := _filter(row, source):
         return candidate("skipped", reason)
     branch = row.get("default_branch")
     if not isinstance(branch, str) or not branch or len(branch) > 255:
         return candidate("review", "missing_default_branch")
+    if cache is not None:
+        from .request_cache import metadata_key
+        key = metadata_key(row,source)
+        if not fresh and (hit := cache.lookup(key,pushed)) is not None:
+            return hit
     prefix = "/repos/" + full
     try:
         tree = await client.get(f"{prefix}/git/trees/{quote(branch, safe='')}?recursive=1")
         files = _tree_files(tree)
+        if cache is not None:
+            from .request_cache import digest
+            tree_key = digest(files)
+            if (hit := cache.lookup(key,pushed,tree_key)) is not None:
+                cache.remember(key,pushed,tree_key,hit)
+                return hit
         if {"repository.yaml", "repository.yml", "repository.json"} & files.keys():
             return candidate("skipped", "app_repository")
         if "hacs.json" not in files:

@@ -71,7 +71,7 @@ async def build_backend(hass, session, github, runtime, user_id, candidates, set
         names = await safety_names(kind, manager, session)
     except (ImportError, AttributeError, TypeError) as exc:
         raise Blocked("backend_incompatible") from exc
-    pins = await publisher_pins(GitHub(github.transport, settings.token or None, cache_entries=0), settings)
+    pins = await publisher_pins(GitHub(github.transport, settings.token or None, cache_entries=0, request_cache=github.request_cache), settings)
     fetched = time.monotonic()
     approved = frozenset(candidates)
 
@@ -105,7 +105,7 @@ async def build_backend(hass, session, github, runtime, user_id, candidates, set
 
     async def identity(candidate):
         # Uncached public metadata and manifests; compare the complete candidate.
-        fresh = GitHub(github.transport, settings.token or None, cache_entries=0)
+        fresh = GitHub(github.transport, settings.token or None, cache_entries=0, request_cache=github.request_cache)
         if await publisher_pins(fresh, settings) != pins:
             raise Blocked("publisher_identity_changed")
         if runtime.catalogue_loader is not None:

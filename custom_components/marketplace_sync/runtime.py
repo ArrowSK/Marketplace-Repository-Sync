@@ -40,6 +40,7 @@ class Runtime:
         self.entry_id = entry_id
         self.settings = settings
         self.client = client
+        self.request_cache = getattr(client, "request_cache", None)
         self.journal = journal
         self.consent_store = consent_store
         self.backend_factory = backend_factory
@@ -72,6 +73,8 @@ class Runtime:
                 and isinstance(self.record.get("publishers"), dict))
 
     async def load(self):
+        if self.request_cache is not None:
+            await self.request_cache.load()
         self.record = await self.consent_store.async_load()
         if hasattr(self.journal, "require_existing") and isinstance(self.record, dict) and self.record.get("journal_initialized") is True:
             self.journal.require_existing = True
@@ -97,8 +100,15 @@ class Runtime:
             if self.closed or not user_id or await self.admin(user_id) is not True:
                 raise Blocked("admin_required")
             # Backend readiness, warning and feeds must be checked before arming.
-            backend = await self.backend_factory(user_id, (), self.settings)
-            await backend.snapshot()
+            try:
+                backend = await self.backend_factory(user_id, (), self.settings)
+                await backend.snapshot()
+            except RateLimited as exc:
+                if self.request_cache is not None:
+                    self.request_cache.limited(exc)
+                    await self.request_cache.save()
+                self.publish(replace(self.status,state="rate_limited",error="github_rate_limit"))
+                raise Blocked("github_rate_limit") from exc
             self.record = None
             self._nonce = None
             nonce = uuid4().hex
@@ -138,6 +148,8 @@ class Runtime:
             try:
                 if user_id is not None and await self.admin(user_id) is not True:
                     raise Blocked("admin_required")
+                if self.request_cache is not None:
+                    self.request_cache.check()
                 await self.cache.begin()
                 self.publish(replace(self.status, state="scanning", error=None,
                                      registered=0, deferred=0,
@@ -191,6 +203,8 @@ class Runtime:
                     if names:
                         self.registered(names, backend_name)
                     state = "review_required" if report.halted else "complete"
+                    if any(o.reason == "github_rate_limit" for o in report.outcomes):
+                        state = "rate_limited"
                 else:
                     if write:
                         raise Blocked("registration_not_authorized")
@@ -203,12 +217,17 @@ class Runtime:
                                     existing=counts["existing"], review=counts["review"],
                                     skipped=counts["skipped"], deferred=counts["deferred"],
                                     last_scan=cached.refreshed_at, backend=backend_name,
+                                    error="github_rate_limit" if state == "rate_limited" else None,
                                     review_reasons=tuple(sorted(reasons.items())),
                                     cache_state="current", cache_entries=len(cached.candidates),
                                     cache_bytes=cached.size))
             except TimeoutError:
                 self.publish(replace(self.status, state="error", error="discovery_timeout"))
-            except RateLimited:
+                if self.request_cache is not None and state != "rate_limited":
+                    self.request_cache.pending = False
+            except RateLimited as exc:
+                if self.request_cache is not None:
+                    self.request_cache.limited(exc)
                 self.publish(replace(self.status, state="rate_limited", error="github_rate_limit"))
             except Blocked as exc:
                 self.publish(replace(self.status, state="blocked", error=str(exc)))
@@ -216,13 +235,23 @@ class Runtime:
                 # Do not expose HTTP bodies, tokens, user IDs or arbitrary exception text.
                 self.publish(replace(self.status, state="error", error="scan_failed"))
             finally:
-                # Request caches are transient, not the persistent discovery catalogue.
+                if self.request_cache is not None:
+                    try:
+                        await self.request_cache.save()
+                    except Blocked:
+                        self.publish(replace(self.status, state="error",error="request_cache_write_failed"))
+                # Raw response caches are transient.
                 if self.client is not None:
                     self.client.clear_cache()
                 if self.catalogue_loader is not None:
                     self.catalogue_loader.clear_cache()
                 self._active = None
             return self.status
+
+    @property
+    def retry_due(self):
+        return (self.request_cache is not None and self.request_cache.pending
+                and self.request_cache.retry_at <= self.request_cache.clock())
 
     async def export(self, user_id):
         async with self.lock:

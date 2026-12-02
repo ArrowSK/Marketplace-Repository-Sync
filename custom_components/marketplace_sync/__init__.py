@@ -61,7 +61,10 @@ async def async_setup_entry(hass, entry):
         return False
     settings = parse_settings(dict(entry.data) | dict(entry.options))
     session = async_get_clientsession(hass)
-    github = GitHub(AiohttpTransport(session), settings.token or None)
+    from .request_cache import RequestCache
+    request_store = VerifiedStore(hass, Store(hass, 1, DOMAIN + ".requests", private=True, atomic_writes=True))
+    github = GitHub(AiohttpTransport(session), settings.token or None,
+                    request_cache=RequestCache(request_store, bool(settings.token)))
     # Global keys retain the history even if the integration is removed/re-added.
     journal = StoreJournal(VerifiedStore(hass, Store(hass, 1, DOMAIN + ".journal", private=True, atomic_writes=True)))
     consent = VerifiedStore(hass, Store(hass, 1, DOMAIN + ".consent", private=True, atomic_writes=True))
@@ -100,7 +103,12 @@ async def async_setup_entry(hass, entry):
         if not runtime.lock.locked():
             await runtime.run(write=runtime.armed)
 
+    async def retry(_now):
+        if not runtime.lock.locked() and runtime.retry_due:
+            await runtime.run(write=runtime.armed)
+
     entry.async_on_unload(entry.add_update_listener(update_listener))
+    entry.async_on_unload(async_track_time_interval(hass, retry, timedelta(minutes=1)))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(async_track_time_interval(hass, scheduled,
                                                    timedelta(hours=settings.interval_hours)))
@@ -119,6 +127,7 @@ async def async_remove_entry(hass, entry):
     from .journal import StoreJournal
     # Retain the journal, revoke its authorization nonce and keep the initialization marker.
     # Never touch any native-store repositories.
+    await VerifiedStore(hass, Store(hass, 1, DOMAIN + ".requests", private=True, atomic_writes=True)).async_save({})
     await VerifiedStore(hass, Store(hass, 1, DOMAIN + ".discovery", private=True, atomic_writes=True)).async_save({})
     journal = StoreJournal(VerifiedStore(hass, Store(hass, 1, DOMAIN + ".journal", private=True, atomic_writes=True)))
     consent = VerifiedStore(hass, Store(hass, 1, DOMAIN + ".consent", private=True, atomic_writes=True))
