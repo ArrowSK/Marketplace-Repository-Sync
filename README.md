@@ -5,7 +5,8 @@
   <p>Personal repository subscriptions for Home Assistant Marketplace and legacy HACS.</p>
   <p>
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/actions/workflows/checkpoint-1.yml"><img alt="Offline tests" src="https://github.com/ArrowSK/Marketplace-Repository-Sync/actions/workflows/checkpoint-1.yml/badge.svg"></a>
-    <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/releases"><img alt="Development status" src="https://img.shields.io/badge/status-in%20development-64748b?style=flat-square"></a>
+    <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/actions/workflows/release.yml"><img alt="Release gate" src="https://github.com/ArrowSK/Marketplace-Repository-Sync/actions/workflows/release.yml/badge.svg"></a>
+    <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/ArrowSK/Marketplace-Repository-Sync?style=flat-square"></a>
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/ArrowSK/Marketplace-Repository-Sync?style=flat-square"></a>
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/issues"><img alt="GitHub issues" src="https://img.shields.io/github/issues/ArrowSK/Marketplace-Repository-Sync?style=flat-square"></a>
   </p>

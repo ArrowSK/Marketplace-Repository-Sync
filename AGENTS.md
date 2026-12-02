@@ -16,7 +16,7 @@ A subscription-based, registration-only Home Assistant Marketplace / legacy HACS
 - Keep discovery pure and independently testable; use dependency injection for HTTP and HA adapters.
 - Preserve existing checkpoint contracts and inspect versioned upstream Marketplace/HACS source before changing adapters.
 - Run `python -m compileall -q custom_components tools tests`, `python tools/probe.py --self-test`, and `python -m unittest discover -s tests -v`.
-- Tests must use mocks/fixtures only at this stage. CI must never require the maintainer's credentials or a live HA instance.
+- Tests must use mocks/fixtures only at this stage. CI must never require the maintainer's credentials or a live HA instance. Isolated imports of pinned public HA packages are permitted; do not start an HA server or load real configurations.
 - Update README, architecture decisions, limitations and tests for each checkpoint. Keep branding assets original; no copied third-party logo or misleading official endorsement.
 - Use small coherent commits. Re-read GitHub CI results before claiming a pass. Do not publish a release or advertise an install badge until packaging and compatibility gates are complete.
 
