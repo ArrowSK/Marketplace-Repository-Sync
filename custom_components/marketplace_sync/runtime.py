@@ -142,7 +142,7 @@ class Runtime:
                 await self.consent_store.async_save({"journal_initialized": True})
                 self.changed()
 
-    async def run(self, *, write=False, user_id=None):
+    async def run(self, *, write=False, user_id=None, target=None):
         async with self.lock:
             if self.closed:
                 return self.status
@@ -150,10 +150,17 @@ class Runtime:
             try:
                 if user_id is not None and await self.admin(user_id) is not True:
                     raise Blocked("admin_required")
+                if target is not None:
+                    if (not write or not user_id or not self.armed
+                            or self.record.get("user_id") != user_id):
+                        raise Blocked("registration_not_authorized")
+                    if await self.repository_target(user_id,target[1]) != target:
+                        raise Blocked("repository_selection_changed")
                 if self.request_cache is not None:
                     self.request_cache.check()
                     self.request_cache.pending = False
                     self.request_cache.begin_scan()
+                    self.request_cache.force_id = target[0] if target is not None else None
                 await self.cache.begin()
                 self.publish(replace(self.status, state="scanning", error=None,
                                      registered=0, deferred=0,
@@ -170,6 +177,8 @@ class Runtime:
                         if len(candidates) + len(batch) > MAX_SCAN_ROWS:
                             raise Blocked("scan_repository_limit")
                         candidates.extend(batch)
+                if target is not None and not any((c.repository_id,c.full_name.casefold()) == (target[0],target[1].casefold()) for c in candidates):
+                    raise Blocked("repository_no_longer_in_subscription")
                 # A failed subscription raises before any registration.
                 # Atomically replace the complete discovery snapshot before native writes.
                 cached = await self.cache.replace(candidates)
@@ -201,7 +210,7 @@ class Runtime:
                         await self.journal.set_authorization_nonce(None)
                         await self.consent_store.async_save({"journal_initialized": True})
                         raise Blocked("backend_reauthorization_required")
-                    report = await Reconciler(backend, self.journal).run(candidates, register=write)
+                    report = await Reconciler(backend, self.journal).run(candidates, register=write, target=target)
                     counts = Counter(o.status for o in report.outcomes)
                     backend_name = backend.kind
                     reasons = Counter(o.reason for o in report.outcomes if o.status == "review")
@@ -246,6 +255,7 @@ class Runtime:
             finally:
                 if self.request_cache is not None:
                     self.request_cache.seen = None
+                    self.request_cache.force_id = None
                     try:
                         await self.request_cache.save()
                     except Blocked:
@@ -262,6 +272,16 @@ class Runtime:
     def retry_due(self):
         return (self.request_cache is not None and self.request_cache.pending
                 and self.request_cache.retry_at <= self.request_cache.clock())
+
+    async def repository_target(self, user_id, name):
+        if self.closed or not user_id or await self.admin(user_id) is not True:
+            raise Blocked("admin_required")
+        cached = await self.cache.load()
+        if cached is None:
+            return None
+        matches = {(c.repository_id,c.full_name) for c in cached.candidates
+                   if c.full_name.casefold() == name.casefold()}
+        return next(iter(matches)) if len(matches) == 1 else None
 
     async def repository_results(self, user_id):
         if self.closed or not user_id or await self.admin(user_id) is not True:

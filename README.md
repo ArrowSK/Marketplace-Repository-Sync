@@ -18,7 +18,7 @@
   </p>
 </div>
 
-> **Pre-release software.** Version 1.1.3 includes security hardening, four languages and forward-compatible backend detection. Runtime compatibility remains pending. Do not install from main or use a published release without controlled validation.
+> **Pre-release software.** Version 1.1.4 includes security hardening, four languages and forward-compatible backend detection. Runtime compatibility remains pending. Do not install from main or use a published release without controlled validation.
 
 ## Why this project?
 
@@ -101,3 +101,5 @@ Independent community project; not affiliated with or endorsed by Home Assistant
 ### GitHub quota handling
 
 A token is optional. Public repository classification uses a bounded compact cache, refreshed when push metadata changes and always checked against a current repository tree before native writes. If GitHub limits requests, the integration stores the reset deadline, preserves completed discovery work and resumes authorized synchronization after the deadline. No raw HTTP responses or credentials are stored in the classification cache. Very large or frequently changing accounts can still need several quota windows; a public-read token remains optional.
+
+Configuration navigation: use Back to main menu on result and confirmation pages, or Return to menu without saving on edit forms. Repository results are selectable; open a repository, inspect its explanation, and retry only that repository after fixing the reported problem. No validation override is offered. Saving an options form uses the native Home Assistant save lifecycle and closes the dialog.

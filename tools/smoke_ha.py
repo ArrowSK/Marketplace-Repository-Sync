@@ -47,6 +47,39 @@ class UIActionSmoke(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reason,"rate_limited")
         self.assertIn("UTC",details["retry"])
 
+    async def test_back_discards_unsaved_settings(self):
+        from unittest.mock import patch
+        flow = config_flow.OptionsFlow()
+        flow.flow_id = "fixture"
+        flow.handler = "marketplace_sync"
+        with patch.object(flow, "async_create_entry") as save:
+            result = await flow.async_step_subscriptions({"back_to_menu":True})
+            self.assertEqual(result["step_id"], "init")
+            save.assert_not_called()
+        result = await flow.async_step_sync()
+        self.assertIn("back", result["menu_options"])
+        result = await flow.async_step_back()
+        self.assertEqual(result["step_id"],"init")
+        self.assertIsNone(flow._pending_action)
+
+    async def test_result_menu_does_not_close_or_save_flow(self):
+        flow = config_flow.OptionsFlow()
+        flow.flow_id = "fixture"
+        flow.handler = "marketplace_sync"
+        result = flow._result_menu("authorized")
+        self.assertEqual(result["step_id"], "result_authorized")
+        self.assertIn("back", result["menu_options"])
+        self.assertIn("repository_results", result["menu_options"])
+
+    async def test_selected_retry_uses_only_target(self):
+        runtime = SimpleNamespace(run=AsyncMock(return_value=Status(state="complete",registered=1)),
+            repository_results=AsyncMock(return_value=(({"repository":"Owner/One","status":"registered",
+                "reason":"verified_uninstalled"},),True)))
+        reason, details = await config_flow.run_ui_action(runtime,"retry_selected","fixture",target=(1,"Owner/One"))
+        self.assertEqual(reason,"selected_result")
+        runtime.run.assert_awaited_once_with(write=True,user_id="fixture",target=(1,"Owner/One"))
+        self.assertIn("Owner/One",details["repository"])
+
     async def test_ui_combined_action_uses_same_runtime(self):
         runtime = SimpleNamespace(authorize=AsyncMock(), revoke=AsyncMock(), run=AsyncMock(return_value=Status(state="complete", registered=2)))
         reason, details = await config_flow.run_ui_action(runtime, "authorize_and_sync", "fixture")

@@ -41,6 +41,7 @@ class RequestCache:
         self.reset = 0
         self.pending = False
         self.seen = None
+        self.force_id = None
 
     async def load(self):
         try:

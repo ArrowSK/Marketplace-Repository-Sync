@@ -175,7 +175,7 @@ class Reconciler:
         self.max_writes = max_writes
         self._lock = asyncio.Lock()
 
-    async def run(self, candidates, *, register=False) -> Report:
+    async def run(self, candidates, *, register=False, target=None) -> Report:
         async with self._lock:
             candidates = tuple(candidates)
             journal = await self.journal.load()
@@ -192,6 +192,9 @@ class Reconciler:
             for item in initial:
                 c = item.candidate
                 if item.status != "ready":
+                    results.append(item)
+                    continue
+                if target is not None and (c.repository_id,c.full_name.casefold()) != (target[0],target[1].casefold()):
                     results.append(item)
                     continue
                 if halted or writes >= self.max_writes:

@@ -41,35 +41,40 @@
           "sources": "GitHub-fiókok vagy szervezetek (vesszővel elválasztva)",
           "catalogues": "Opcionális katalógus-URL-ek (vesszővel elválasztva)",
           "interval_hours": "Ellenőrzési időköz (óra)",
-          "include_forks": "Forkok bevonása"
+          "include_forks": "Forkok bevonása",
+          "back_to_menu": "Vissza a menübe mentés nélkül"
         }
       },
       "authorize_and_sync": {
         "title": "Engedélyezés és szinkronizálás most",
         "description": "Engedélyezze a jelenlegi feliratkozásokat és regisztrálja az alkalmas tárolókat most. A későbbi ellenőrzések automatikusak.",
-        "data": {
-          "confirm": "Megerősítés"
+        "menu_options": {
+          "execute": "Megerősítés és folytatás",
+          "back": "Vissza a főmenübe"
         }
       },
       "authorize": {
         "title": "Automatikus regisztráció engedélyezése",
         "description": "Engedélyezze a jelenlegi feliratkozások automatikus regisztrációját.",
-        "data": {
-          "confirm": "Megerősítés"
+        "menu_options": {
+          "execute": "Megerősítés és folytatás",
+          "back": "Vissza a főmenübe"
         }
       },
       "sync": {
         "title": "Szinkronizálás most",
         "description": "Regisztrálja az alkalmas tárolókat a meglévő engedéllyel.",
-        "data": {
-          "confirm": "Megerősítés"
+        "menu_options": {
+          "execute": "Megerősítés és folytatás",
+          "back": "Vissza a főmenübe"
         }
       },
       "revoke": {
         "title": "Regisztráció engedélyének visszavonása",
         "description": "Tiltsa le az automatikus regisztrációt a tárolók eltávolítása nélkül.",
-        "data": {
-          "confirm": "Megerősítés"
+        "menu_options": {
+          "execute": "Megerősítés és folytatás",
+          "back": "Vissza a főmenübe"
         }
       },
       "advanced": {
@@ -79,14 +84,114 @@
           "topic": "Kötelező GitHub-téma (opcionális)",
           "exclude": "Kizárt tárolók (vesszővel elválasztva)",
           "github_token": "Opcionális, nyilvános olvasási jogosultságú GitHub-token",
-          "clear_token": "Mentett GitHub-token törlése"
+          "clear_token": "Mentett GitHub-token törlése",
+          "back_to_menu": "Vissza a menübe mentés nélkül"
         }
       },
       "repository_results": {
         "title": "Tárolóeredmények és felülvizsgálat",
-        "description": "{page}/{pages}. oldal. Pillanatkép: {freshness}. Válasszon oldalt a további eredményekhez. A hivatkozások a GitHubot nyitják meg. A felülvizsgálandó tárolók nem regisztrálódnak automatikusan; javítsa a jelzett problémát, majd szinkronizáljon újra.\n\n{repositories}",
-        "data": {
-          "page": "Oldal"
+        "description": "{page}/{pages}. oldal. Pillanatkép: {freshness}. Válasszon tárolót az állapot és az ellenőrzési ok megtekintéséhez.",
+        "menu_options": {
+          "repository_0": "{repo0} — {status0}",
+          "repository_1": "{repo1} — {status1}",
+          "repository_2": "{repo2} — {status2}",
+          "repository_3": "{repo3} — {status3}",
+          "repository_4": "{repo4} — {status4}",
+          "repository_5": "{repo5} — {status5}",
+          "repository_6": "{repo6} — {status6}",
+          "repository_7": "{repo7} — {status7}",
+          "previous_page": "Előző oldal",
+          "next_page": "Következő oldal",
+          "back": "Vissza a főmenübe"
+        }
+      },
+      "repository_detail": {
+        "title": "Tároló részletei",
+        "description": "{repository}\n\nA felülvizsgálat ellenőrzési eredmény, nem engedélykérés. A probléma megoldása után próbálkozzon újra. Az ütközés vagy biztonsági tiltás nem írható felül.",
+        "menu_options": {
+          "retry_selected": "Újraellenőrzés és regisztrálás, ha alkalmas",
+          "review_list": "OK – vissza a tárolólistához",
+          "back": "Vissza a főmenübe"
+        }
+      },
+      "retry_selected": {
+        "title": "Kiválasztott tároló újraellenőrzése",
+        "description": "Ellenőrizze újra a tárolót az aktuális feliratkozás és a natív tárolókezelő alapján. Csak sikeres ellenőrzések esetén regisztrálja. Más tárolók nem regisztrálódnak.",
+        "menu_options": {
+          "execute": "Megerősítés és folytatás",
+          "back": "Vissza a főmenübe"
+        }
+      },
+      "result_not_ready": {
+        "title": "Eredmény",
+        "description": "Az integráció nem áll készen.",
+        "menu_options": {
+          "back": "Vissza a főmenübe",
+          "repository_results": "Tárolóeredmények és felülvizsgálat"
+        }
+      },
+      "result_busy": {
+        "title": "Eredmény",
+        "description": "Másik művelet fut. Próbálkozzon újra a befejezése után.",
+        "menu_options": {
+          "back": "Vissza a főmenübe",
+          "repository_results": "Tárolóeredmények és felülvizsgálat"
+        }
+      },
+      "result_authorized": {
+        "title": "Eredmény",
+        "description": "Az automatikus regisztráció engedélyezve.",
+        "menu_options": {
+          "back": "Vissza a főmenübe",
+          "repository_results": "Tárolóeredmények és felülvizsgálat"
+        }
+      },
+      "result_revoked": {
+        "title": "Eredmény",
+        "description": "Az automatikus regisztráció letiltva.",
+        "menu_options": {
+          "back": "Vissza a főmenübe",
+          "repository_results": "Tárolóeredmények és felülvizsgálat"
+        }
+      },
+      "result_sync_result": {
+        "title": "Eredmény",
+        "description": "A szinkronizálás befejeződött. Regisztrált: {registered}. Már jelen van: {existing}. Felülvizsgálat: {review}. Halasztva: {deferred}.",
+        "menu_options": {
+          "back": "Vissza a főmenübe",
+          "repository_results": "Tárolóeredmények és felülvizsgálat"
+        }
+      },
+      "result_action_failed": {
+        "title": "Eredmény",
+        "description": "A művelet blokkolva: {reason}. Ellenőrizze a diagnosztikát.",
+        "menu_options": {
+          "back": "Vissza a főmenübe",
+          "repository_results": "Tárolóeredmények és felülvizsgálat"
+        }
+      },
+      "result_no_results": {
+        "title": "Eredmény",
+        "description": "Még nincs eredmény. Először futtasson előnézetet vagy szinkronizálást.",
+        "menu_options": {
+          "back": "Vissza a főmenübe",
+          "repository_results": "Tárolóeredmények és felülvizsgálat"
+        }
+      },
+      "result_rate_limited": {
+        "title": "Eredmény",
+        "description": "A GitHub API-kvóta elfogyott. Újrapróbálkozás: {retry}. Meglévő engedéllyel automatikus a folytatás; egyébként a visszaállítás után engedélyezze újra.",
+        "menu_options": {
+          "back": "Vissza a főmenübe",
+          "repository_results": "Tárolóeredmények és felülvizsgálat"
+        }
+      },
+      "result_selected_result": {
+        "title": "Eredmény",
+        "description": "{repository}\n\nA kiválasztott tároló újraellenőrzése megtörtént. Ha további felülvizsgálat szükséges, javítsa a jelzett problémát.",
+        "menu_options": {
+          "back": "Vissza a főmenübe",
+          "repository_results": "Tárolóeredmények és felülvizsgálat"
         }
       }
     },

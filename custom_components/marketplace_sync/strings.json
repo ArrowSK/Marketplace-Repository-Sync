@@ -41,35 +41,40 @@
           "sources": "GitHub accounts or organizations (comma-separated)",
           "catalogues": "Optional catalogue URLs (comma-separated)",
           "interval_hours": "Scan interval (hours)",
-          "include_forks": "Include forks"
+          "include_forks": "Include forks",
+          "back_to_menu": "Return to menu without saving"
         }
       },
       "authorize_and_sync": {
         "title": "Authorize and synchronize now",
         "description": "Authorize the current subscriptions and register eligible repositories now. Future scans run automatically.",
-        "data": {
-          "confirm": "Confirm"
+        "menu_options": {
+          "execute": "Confirm and continue",
+          "back": "Back to main menu"
         }
       },
       "authorize": {
         "title": "Authorize automatic registration",
         "description": "Authorize automatic registration for the current subscriptions.",
-        "data": {
-          "confirm": "Confirm"
+        "menu_options": {
+          "execute": "Confirm and continue",
+          "back": "Back to main menu"
         }
       },
       "sync": {
         "title": "Synchronize now",
         "description": "Register eligible repositories using the existing authorization.",
-        "data": {
-          "confirm": "Confirm"
+        "menu_options": {
+          "execute": "Confirm and continue",
+          "back": "Back to main menu"
         }
       },
       "revoke": {
         "title": "Revoke registration authorization",
         "description": "Disable automatic registration without removing repositories.",
-        "data": {
-          "confirm": "Confirm"
+        "menu_options": {
+          "execute": "Confirm and continue",
+          "back": "Back to main menu"
         }
       },
       "advanced": {
@@ -79,14 +84,114 @@
           "topic": "Required GitHub topic (optional)",
           "exclude": "Excluded repositories (comma-separated)",
           "github_token": "Optional public-read GitHub token",
-          "clear_token": "Clear saved GitHub token"
+          "clear_token": "Clear saved GitHub token",
+          "back_to_menu": "Return to menu without saving"
         }
       },
       "repository_results": {
         "title": "Repository results and review",
-        "description": "Page {page} of {pages}. Snapshot: {freshness}. Select a page to see more. Repository links open GitHub. Review items are not registered automatically; resolve the stated issue, then synchronize again.\n\n{repositories}",
-        "data": {
-          "page": "Page"
+        "description": "Page {page} of {pages}. Snapshot: {freshness}. Select a repository to inspect its status and review reason.",
+        "menu_options": {
+          "repository_0": "{repo0} — {status0}",
+          "repository_1": "{repo1} — {status1}",
+          "repository_2": "{repo2} — {status2}",
+          "repository_3": "{repo3} — {status3}",
+          "repository_4": "{repo4} — {status4}",
+          "repository_5": "{repo5} — {status5}",
+          "repository_6": "{repo6} — {status6}",
+          "repository_7": "{repo7} — {status7}",
+          "previous_page": "Previous page",
+          "next_page": "Next page",
+          "back": "Back to main menu"
+        }
+      },
+      "repository_detail": {
+        "title": "Repository details",
+        "description": "{repository}\n\nReview is a validation result, not a permission request. If the problem is resolved, retry this repository. A conflict or security refusal cannot be overridden.",
+        "menu_options": {
+          "retry_selected": "Check again and register if eligible",
+          "review_list": "OK — back to repository list",
+          "back": "Back to main menu"
+        }
+      },
+      "retry_selected": {
+        "title": "Retry selected repository",
+        "description": "Recheck this repository against the current subscription and native store. Register it only if all checks pass. Other repositories will not be registered by this action.",
+        "menu_options": {
+          "execute": "Confirm and continue",
+          "back": "Back to main menu"
+        }
+      },
+      "result_not_ready": {
+        "title": "Result",
+        "description": "The integration is not ready.",
+        "menu_options": {
+          "back": "Back to main menu",
+          "repository_results": "Repository results and review"
+        }
+      },
+      "result_busy": {
+        "title": "Result",
+        "description": "Another operation is running. Try again after it completes.",
+        "menu_options": {
+          "back": "Back to main menu",
+          "repository_results": "Repository results and review"
+        }
+      },
+      "result_authorized": {
+        "title": "Result",
+        "description": "Automatic registration is authorized.",
+        "menu_options": {
+          "back": "Back to main menu",
+          "repository_results": "Repository results and review"
+        }
+      },
+      "result_revoked": {
+        "title": "Result",
+        "description": "Automatic registration is disabled.",
+        "menu_options": {
+          "back": "Back to main menu",
+          "repository_results": "Repository results and review"
+        }
+      },
+      "result_sync_result": {
+        "title": "Result",
+        "description": "Synchronization finished. Registered: {registered}. Already present: {existing}. Review: {review}. Deferred: {deferred}.",
+        "menu_options": {
+          "back": "Back to main menu",
+          "repository_results": "Repository results and review"
+        }
+      },
+      "result_action_failed": {
+        "title": "Result",
+        "description": "Action blocked: {reason}. Check diagnostics.",
+        "menu_options": {
+          "back": "Back to main menu",
+          "repository_results": "Repository results and review"
+        }
+      },
+      "result_no_results": {
+        "title": "Result",
+        "description": "No results yet. Run a preview or synchronization first.",
+        "menu_options": {
+          "back": "Back to main menu",
+          "repository_results": "Repository results and review"
+        }
+      },
+      "result_rate_limited": {
+        "title": "Result",
+        "description": "GitHub quota exhausted. Retry after {retry}. If already authorized, synchronization will resume automatically; otherwise authorize again after the reset.",
+        "menu_options": {
+          "back": "Back to main menu",
+          "repository_results": "Repository results and review"
+        }
+      },
+      "result_selected_result": {
+        "title": "Result",
+        "description": "{repository}\n\nThe selected repository was rechecked. If review is still required, resolve the stated issue before retrying.",
+        "menu_options": {
+          "back": "Back to main menu",
+          "repository_results": "Repository results and review"
         }
       }
     },

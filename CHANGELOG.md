@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.4 — configuration navigation and selectable review
+
+- Native back navigation on confirmation, results and review screens; unsaved form edits can be discarded without revoking consent.
+- Select individual repository rows, inspect details and recheck/register only that repository after explicit confirmation.
+- Preserve full conflict detection, journal, publisher identity and native validation; no forced registration.
+- Four-language navigation and regression tests.
+
 ## 1.1.3 — quota efficiency and repository review
 
 - Bounded persistent classification cache, incremental discovery, current-tree verification before writes and one fresh identity check per candidate.

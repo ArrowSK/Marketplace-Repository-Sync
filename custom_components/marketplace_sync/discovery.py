@@ -276,7 +276,7 @@ async def classify(client, row, source, *, fresh=False):
     if cache is not None:
         from .request_cache import metadata_key
         key = metadata_key(row,source)
-        if not fresh and (hit := cache.lookup(key,pushed,rid=rid,full=full)) is not None:
+        if not fresh and cache.force_id != rid and (hit := cache.lookup(key,pushed,rid=rid,full=full)) is not None:
             return hit
     prefix = "/repos/" + full
     try:
