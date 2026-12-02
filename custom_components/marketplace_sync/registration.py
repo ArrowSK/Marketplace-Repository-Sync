@@ -43,6 +43,7 @@ class Outcome:
 class Report:
     outcomes: tuple[Outcome, ...]
     halted: bool = False
+    rate_limit: RateLimited | None = None
 
 
 class Backend(Protocol):
@@ -187,6 +188,7 @@ class Reconciler:
             results = []
             writes = 0
             halted = False
+            rate_limit = None
             for item in initial:
                 c = item.candidate
                 if item.status != "ready":
@@ -208,13 +210,17 @@ class Reconciler:
                     if current.status != "ready":
                         results.append(current)
                         continue
-                except RateLimited:
+                except RateLimited as exc:
+                    rate_limit = exc
                     results.append(Outcome(c, "deferred", "github_rate_limit"))
                     halted = True
                     continue
                 except Blocked as exc:
                     results.append(Outcome(c, "review", str(exc)))
-                    halted = True
+                    # A repository-specific refusal must not prevent unrelated
+                    # repositories from being processed. Global safety failures halt.
+                    if str(exc) not in {"native_category_mismatch","repository_identity_changed"}:
+                        halted = True
                     continue
                 except Exception:
                     results.append(Outcome(c, "deferred", "preflight_failed"))
@@ -247,4 +253,4 @@ class Reconciler:
                     # Do not retry an uncertain native write, even on the next scan.
                     results.append(Outcome(c, "review", "write_uncertain"))
                     halted = True
-            return Report(tuple(results), halted)
+            return Report(tuple(results), halted, rate_limit)

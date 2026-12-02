@@ -119,6 +119,8 @@ class Runtime:
             await self.consent_store.async_save(record)
             self.record = record
             self._nonce = nonce
+            if self.request_cache is not None:
+                await self.request_cache.save()
             self.changed()
 
     async def revoke(self, user_id=None):
@@ -150,6 +152,8 @@ class Runtime:
                     raise Blocked("admin_required")
                 if self.request_cache is not None:
                     self.request_cache.check()
+                    self.request_cache.pending = False
+                    self.request_cache.begin_scan()
                 await self.cache.begin()
                 self.publish(replace(self.status, state="scanning", error=None,
                                      registered=0, deferred=0,
@@ -169,6 +173,8 @@ class Runtime:
                 # A failed subscription raises before any registration.
                 # Atomically replace the complete discovery snapshot before native writes.
                 cached = await self.cache.replace(candidates)
+                if self.request_cache is not None:
+                    self.request_cache.finish_scan()
                 self.publish(Status(state="reconciling", discovered=cached.discovered,
                                     eligible=cached.eligible, review=cached.review, skipped=cached.skipped,
                                     last_scan=cached.refreshed_at, cache_state="current",
@@ -203,15 +209,20 @@ class Runtime:
                     if names:
                         self.registered(names, backend_name)
                     state = "review_required" if report.halted else "complete"
-                    if any(o.reason == "github_rate_limit" for o in report.outcomes):
+                    if report.rate_limit is not None:
                         state = "rate_limited"
+                        if self.request_cache is not None:
+                            self.request_cache.limited(report.rate_limit)
+                    outcomes = report.outcomes
                 else:
                     if write:
                         raise Blocked("registration_not_authorized")
                     preview = plan(candidates, Snapshot((), frozenset(), frozenset(), CATEGORIES), {})
+                    outcomes = preview
                     counts = Counter(o.status for o in preview)
                     state = "preview"
                     reasons = Counter(o.reason for o in preview if o.status == "review")
+                await self.cache.save_results(outcomes)
                 self.publish(Status(state=state, discovered=len({c.repository_id for c in candidates}),
                                     eligible=counts["ready"], registered=counts["registered"],
                                     existing=counts["existing"], review=counts["review"],
@@ -223,8 +234,6 @@ class Runtime:
                                     cache_bytes=cached.size))
             except TimeoutError:
                 self.publish(replace(self.status, state="error", error="discovery_timeout"))
-                if self.request_cache is not None and state != "rate_limited":
-                    self.request_cache.pending = False
             except RateLimited as exc:
                 if self.request_cache is not None:
                     self.request_cache.limited(exc)
@@ -236,6 +245,7 @@ class Runtime:
                 self.publish(replace(self.status, state="error", error="scan_failed"))
             finally:
                 if self.request_cache is not None:
+                    self.request_cache.seen = None
                     try:
                         await self.request_cache.save()
                     except Blocked:
@@ -252,6 +262,11 @@ class Runtime:
     def retry_due(self):
         return (self.request_cache is not None and self.request_cache.pending
                 and self.request_cache.retry_at <= self.request_cache.clock())
+
+    async def repository_results(self, user_id):
+        if self.closed or not user_id or await self.admin(user_id) is not True:
+            raise Blocked("admin_required")
+        return await self.cache.results()
 
     async def export(self, user_id):
         async with self.lock:

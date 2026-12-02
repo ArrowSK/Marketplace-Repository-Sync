@@ -1,5 +1,6 @@
 """Native configuration wizard. Authorization is a separate admin action."""
 from uuid import uuid4
+import re
 
 from homeassistant import config_entries
 from homeassistant.core import callback
@@ -94,7 +95,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 class OptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
         return self.async_show_menu(step_id="init", menu_options=[
-            "subscriptions", "advanced", "authorize_and_sync", "authorize", "sync", "revoke"])
+            "subscriptions", "advanced", "repository_results", "authorize_and_sync", "authorize", "sync", "revoke"])
 
     async def async_step_subscriptions(self, user_input=None):
         return await self._edit_settings("subscriptions", "basic", user_input)
@@ -113,6 +114,30 @@ class OptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(step_id=step, data_schema=schema(user_input or previous, section),
                                     errors=errors)
 
+
+    async def async_step_repository_results(self, user_input=None):
+        user_id=await options_admin(self.hass,current_request.get(),self.flow_id)
+        if user_id is None:
+            return self.async_abort(reason="admin_required")
+        entry=self.config_entry
+        if entry not in self.hass.config_entries.async_loaded_entries(DOMAIN):
+            return self.async_abort(reason="not_ready")
+        runtime=entry.runtime_data
+        try:
+            rows,fresh=await runtime.repository_results(user_id)
+        except Blocked as exc:
+            return self.async_abort(reason="action_failed",description_placeholders={"reason":str(exc)})
+        if not rows:
+            return self.async_abort(reason="no_results")
+        pages=max(1,(len(rows)+7)//8)
+        page=min(pages,max(1,int((user_input or {}).get("page",1))))
+        from .review import render_rows
+        details={"repositories":render_rows(rows[(page-1)*8:page*8]),"page":str(page),
+                 "pages":str(pages),"freshness":"current" if fresh else "stale"}
+        return self.async_show_form(step_id="repository_results",description_placeholders=details,
+            data_schema=vol.Schema({vol.Required("page",default=page):
+                selector.NumberSelector(selector.NumberSelectorConfig(min=1,max=pages,step=1,
+                    mode=selector.NumberSelectorMode.BOX))}))
 
     async def _confirmed_action(self, action, user_input):
         if user_input is None or user_input.get("confirm") is not True:
@@ -188,6 +213,8 @@ async def run_ui_action(runtime, action, user_id):
             await runtime.authorize(user_id)
         if action in ("sync", "authorize_and_sync"):
             result = await runtime.run(write=True, user_id=user_id)
+            if result.state == "rate_limited":
+                return "rate_limited", {"retry":retry_label(runtime)}
             if result.state not in ("complete", "review_required"):
                 raise Blocked(result.error or result.state)
             return "sync_result", {"registered": str(result.registered),
@@ -200,6 +227,13 @@ async def run_ui_action(runtime, action, user_id):
             return "authorized", {}
         raise Blocked("unknown_action")
     except Blocked as exc:
+        if str(exc) == "github_rate_limit":
+            return "rate_limited", {"retry":retry_label(runtime)}
         return "action_failed", {"reason": str(exc)}
     except Exception:
         return "action_failed", {"reason": "action_failed"}
+
+def retry_label(runtime):
+    from datetime import datetime, timezone
+    cache=getattr(runtime,"request_cache",None)
+    return datetime.fromtimestamp(cache.retry_at,timezone.utc).strftime("%Y-%m-%d %H:%M UTC") if cache and cache.retry_at else "GitHub reset"

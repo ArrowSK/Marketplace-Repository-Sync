@@ -17,6 +17,10 @@ from .discovery_cache import _candidate
 MAX_ROWS = 2000
 MAX_BYTES = 2 * 1024 * 1024
 MAX_AGE = 86400
+CACHEABLE = {"native_validation_required","invalid_hacs_name","invalid_content_in_root",
+             "invalid_filename","multiple_integration_manifests","invalid_integration_manifest",
+             "ambiguous_category","unresolved_category","missing_hacs_manifest",
+             "no_hacs_manifest","app_repository"}
 
 def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -36,6 +40,7 @@ class RequestCache:
         self.remaining = None
         self.reset = 0
         self.pending = False
+        self.seen = None
 
     async def load(self):
         try:
@@ -51,12 +56,13 @@ class RequestCache:
                         or not 0 <= self.clock()-row["stamp"] <= MAX_AGE
                         or not isinstance(row.get("tree"), str) or len(row["tree"]) != 64):
                     continue
-                try:
-                    candidate = _candidate(row["candidate"])
-                except (Blocked, KeyError, TypeError):
+                result = row.get("result")
+                if not self.valid_result(result):
                     continue
-                self.rows[key] = {**row, "candidate": asdict(candidate)}
+                self.rows[key] = {"pushed":row.get("pushed"),"tree":row["tree"],
+                                  "stamp":row["stamp"],"result":result}
             if data.get("authenticated") is self.authenticated:
+                self.pending = data.get("pending") is True
                 retry = data.get("retry_at",0)
                 if type(retry) in (int,float) and self.clock()-86400 <= retry <= self.clock()+86400*7:
                     self.retry_at = retry
@@ -64,7 +70,31 @@ class RequestCache:
         except (Blocked, ValueError, TypeError, AttributeError):
             self.rows.clear()
 
-    def lookup(self, key, pushed, tree=None):
+    @staticmethod
+    def valid_result(result):
+        if not isinstance(result,dict) or set(result)!={"status","reason","category","domain"}:
+            return False
+        if not isinstance(result["reason"],str) or result["reason"] not in CACHEABLE:
+            return False
+        if result["status"]=="skipped":
+            return result["reason"] in ("no_hacs_manifest","app_repository") and result["category"] is None and result["domain"] is None
+        try:
+            _candidate({"repository_id":1,"full_name":"Fixture/Repo",**result})
+            return True
+        except (Blocked, TypeError):
+            return False
+
+    def begin_scan(self):
+        self.seen=set()
+
+    def finish_scan(self):
+        if self.seen is not None:
+            self.rows=OrderedDict((k,v) for k,v in self.rows.items() if k in self.seen)
+        self.seen=None
+
+    def lookup(self, key, pushed, tree=None, *, rid, full):
+        if self.seen is not None:
+            self.seen.add(key)
         row = self.rows.get(key)
         if not row or not 0 <= self.clock()-row["stamp"] <= MAX_AGE:
             return None
@@ -74,27 +104,30 @@ class RequestCache:
         elif not isinstance(pushed,str) or not pushed or row.get("pushed") != pushed:
             return None
         self.rows.move_to_end(key)
-        return _candidate(row["candidate"])
+        return Candidate(rid,full,**row["result"])
 
     def remember(self,key,pushed,tree,candidate):
-        if candidate.status not in ("candidate","review") or not valid_name(candidate.full_name):
+        value = {k:v for k,v in asdict(candidate).items() if k not in ("repository_id","full_name")}
+        if not self.valid_result(value) or not valid_name(candidate.full_name):
             return
-        try:
-            value = asdict(candidate)
-            _candidate(value)
-        except (Blocked, TypeError):
-            return
+        if self.seen is not None:
+            self.seen.add(key)
         self.rows[key] = {"pushed":pushed if isinstance(pushed,str) and len(pushed)<=64 else None,
-                          "tree":tree,"stamp":self.clock(),"candidate":value}
+                          "tree":tree,"stamp":self.clock(),"result":value}
         self.rows.move_to_end(key)
         while len(self.rows)>MAX_ROWS:
             self.rows.popitem(last=False)
 
     def check(self):
         if self.retry_at > self.clock():
-            raise RateLimited(str(max(1,int(self.retry_at-self.clock()))),str(int(self.retry_at)))
+            exc=RateLimited(str(max(1,int(self.retry_at-self.clock()))),str(int(self.retry_at)))
+            exc.local_backoff=True
+            raise exc
 
     def limited(self,exc):
+        if getattr(exc,"local_backoff",False):
+            self.pending=True
+            return
         now = self.clock()
         def positive(value):
             try:
@@ -104,6 +137,9 @@ class RequestCache:
         reset = positive(exc.reset)
         delay = positive(exc.retry_after)
         target = max(now+60, now+delay, reset+5 if reset>now else 0)
+        if self.retry_at>now and reset+5<=self.retry_at and now+delay<=self.retry_at:
+            self.pending=True
+            return
         if not delay and reset<=now:
             target=max(target,now+3600)
         self.retry_at=min(now+86400*7,max(self.retry_at,target))

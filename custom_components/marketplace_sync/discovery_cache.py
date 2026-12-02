@@ -72,8 +72,10 @@ class DiscoveryCache:
         if not self._matches(data):
             return None
         try:
-            if (set(data) != {"schema", "entry_id", "fingerprint", "fresh", "refreshed_at",
+            if ((set(data) != {"schema", "entry_id", "fingerprint", "fresh", "refreshed_at",
                               "discovered", "skipped", "candidates"}
+                    and set(data) != {"schema", "entry_id", "fingerprint", "fresh", "refreshed_at",
+                                      "discovered", "skipped", "candidates", "results"})
                     or type(data.get("schema")) is not int or data["schema"] != SCHEMA
                     or type(data.get("fresh")) is not bool
                     or not isinstance(data.get("candidates"), list)
@@ -131,3 +133,44 @@ class DiscoveryCache:
         snapshot = self._decode(data)
         await self.store.async_save(data)
         return snapshot
+
+
+    async def save_results(self, outcomes):
+        """Keep latest actual reconciliation results, never names of skipped rows."""
+        data = await self.store.async_load()
+        current = self._decode(data)
+        if current is None or not current.fresh:
+            raise Blocked("successful_scan_required")
+        allowed={(c.repository_id,c.full_name) for c in current.candidates}
+        rows=[]
+        for item in outcomes:
+            c=item.candidate
+            if (c.repository_id,c.full_name) not in allowed:
+                continue
+            if item.status not in ("ready","registered","existing","review","deferred","skipped"):
+                continue
+            rows.append({"repository":c.full_name,"status":item.status,"reason":item.reason[:200]})
+        data={**data,"results":rows}
+        if _size(data)>MAX_BYTES:
+            # Keep the complete discovery snapshot rather than storing partial results.
+            return
+        await self.store.async_save(data)
+
+    async def results(self):
+        data=await self.store.async_load()
+        cached=self._decode(data)
+        if cached is None:
+            return (),False
+        rows=data.get("results")
+        if rows is None:
+            rows=[{"repository":o.candidate.full_name,"status":o.status,"reason":o.reason}
+                  for o in plan(cached.candidates,Snapshot((),frozenset(),frozenset(),CATEGORIES),{})]
+        allowed={c.full_name for c in cached.candidates}
+        if (not isinstance(rows,list) or len(rows)>MAX_ROWS
+                or any(not isinstance(r,dict) or set(r)!={"repository","status","reason"}
+                       or r["repository"] not in allowed
+                       or r["status"] not in ("ready","registered","existing","review","deferred","skipped")
+                       or not isinstance(r["reason"],str) or len(r["reason"])>200 for r in rows)):
+            raise Blocked("invalid_discovery_cache")
+        order={"review":0,"deferred":1,"ready":2,"registered":3,"existing":4,"skipped":5}
+        return tuple(sorted(rows,key=lambda r:(order[r["status"]],r["repository"].casefold()))),cached.fresh

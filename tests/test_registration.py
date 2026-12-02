@@ -249,7 +249,8 @@ class BackendTests(unittest.IsolatedAsyncioTestCase):
         m = Manager()
         m.detected = ["integration", "plugin"]
         r = await Reconciler(backend(m), MemoryJournal()).run([candidate()], register=True)
-        self.assertTrue(r.halted)
+        self.assertFalse(r.halted)
+        self.assertEqual(r.outcomes[0].reason,"native_category_mismatch")
         self.assertFalse(m.writes)
 
     async def test_manager_replacement_refused(self):
@@ -272,7 +273,7 @@ class BackendTests(unittest.IsolatedAsyncioTestCase):
         for field in ("consent", "identity"):
             m = Manager()
             r = await Reconciler(backend(m, **{field:no}), MemoryJournal()).run([candidate()], register=True)
-            self.assertTrue(r.halted)
+            self.assertEqual(r.halted,field=="consent")
             self.assertFalse(m.writes)
 
 

@@ -265,10 +265,7 @@ async def classify(client, row, source, *, fresh=False):
     pushed = row.get("pushed_at")
     def candidate(status, reason, category=None, domain=None):
         result = Candidate(rid, full, status, reason, category, domain)
-        if cache is not None and key is not None and tree_key is not None and reason in (
-                "native_validation_required","invalid_hacs_name","invalid_content_in_root",
-                "invalid_filename","multiple_integration_manifests","invalid_integration_manifest",
-                "ambiguous_category","unresolved_category","missing_hacs_manifest"):
+        if cache is not None and key is not None and tree_key is not None:
             cache.remember(key,pushed,tree_key,result)
         return result
     if reason := _filter(row, source):
@@ -279,7 +276,7 @@ async def classify(client, row, source, *, fresh=False):
     if cache is not None:
         from .request_cache import metadata_key
         key = metadata_key(row,source)
-        if not fresh and (hit := cache.lookup(key,pushed)) is not None:
+        if not fresh and (hit := cache.lookup(key,pushed,rid=rid,full=full)) is not None:
             return hit
     prefix = "/repos/" + full
     try:
@@ -288,7 +285,7 @@ async def classify(client, row, source, *, fresh=False):
         if cache is not None:
             from .request_cache import digest
             tree_key = digest(files)
-            if (hit := cache.lookup(key,pushed,tree_key)) is not None:
+            if (hit := cache.lookup(key,pushed,tree_key,rid=rid,full=full)) is not None:
                 cache.remember(key,pushed,tree_key,hit)
                 return hit
         if {"repository.yaml", "repository.yml", "repository.json"} & files.keys():
