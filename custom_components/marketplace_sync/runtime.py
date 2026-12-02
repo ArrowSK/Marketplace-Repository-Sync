@@ -2,7 +2,7 @@
 import asyncio
 from collections import Counter
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
+from datetime import datetime
 
 from .discovery import DiscoveryError, RateLimited, scan
 from .discovery_cache import DiscoveryCache
@@ -108,10 +108,9 @@ class Runtime:
                 if user_id is not None and await self.admin(user_id) is not True:
                     raise Blocked("admin_required")
                 await self.cache.begin()
-                self.publish(Status(state="scanning", last_scan=self.status.last_scan,
-                                    cache_state="stale" if self.status.last_scan else "empty",
-                                    cache_entries=self.status.cache_entries,
-                                    cache_bytes=self.status.cache_bytes))
+                self.publish(replace(self.status, state="scanning", error=None,
+                                     registered=0, deferred=0,
+                                     cache_state="stale" if self.status.last_scan else "empty"))
                 candidates = []
                 for source in self.settings.subscriptions:
                     candidates.extend(await self.discover(self.client, source))
@@ -121,6 +120,7 @@ class Runtime:
                 # Atomically replace the complete discovery snapshot before native writes.
                 cached = await self.cache.replace(candidates)
                 self.publish(Status(state="reconciling", discovered=cached.discovered,
+                                    eligible=cached.eligible, review=cached.review, skipped=cached.skipped,
                                     last_scan=cached.refreshed_at, cache_state="current",
                                     cache_entries=len(cached.candidates), cache_bytes=cached.size))
                 principal = self.record.get("user_id") if self.armed else None

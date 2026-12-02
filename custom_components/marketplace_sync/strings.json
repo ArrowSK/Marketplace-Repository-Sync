@@ -83,7 +83,7 @@
         "name": "Discovery cache status"
       },
       "cache_entries": {
-        "name": "Cached repositories"
+        "name": "Cached repository records"
       },
       "cache_bytes": {
         "name": "Discovery cache size"

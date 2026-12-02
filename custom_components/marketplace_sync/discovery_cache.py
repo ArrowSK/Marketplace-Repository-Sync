@@ -72,7 +72,10 @@ class DiscoveryCache:
         if not self._matches(data):
             return None
         try:
-            if (data.get("schema") != SCHEMA or type(data.get("fresh")) is not bool
+            if (set(data) != {"schema", "entry_id", "fingerprint", "fresh", "refreshed_at",
+                              "discovered", "skipped", "candidates"}
+                    or type(data.get("schema")) is not int or data["schema"] != SCHEMA
+                    or type(data.get("fresh")) is not bool
                     or not isinstance(data.get("candidates"), list)
                     or len(data["candidates"]) > MAX_ROWS or _size(data) > MAX_BYTES
                     or any(type(data.get(k)) is not int or data[k] < 0

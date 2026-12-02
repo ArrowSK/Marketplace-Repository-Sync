@@ -221,3 +221,71 @@ class CatalogueRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(backend.writes,0)
         with self.assertRaisesRegex(Blocked,"successful_scan_required"):
             await runtime.export("admin")
+
+class PersistentDiscoveryRuntimeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_restart_restores_export_without_registration(self):
+        disk = Store()
+        runtime, backend, _ = make_runtime(discovery_store=disk)
+        await runtime.run()
+        restored, restored_backend, _ = make_runtime(discovery_store=disk)
+        await restored.load()
+        self.assertEqual(restored.status.state, "cached")
+        self.assertEqual(restored.status.cache_entries, 1)
+        self.assertEqual(restored.status.registered, 0)
+        self.assertEqual((await restored.export("admin"))["repositories"][0]["id"], 1)
+        self.assertEqual(restored_backend.writes, 0)
+
+    async def test_failed_refresh_never_registers_cached_entries(self):
+        disk = Store()
+        runtime, backend, consent = make_runtime(discovery_store=disk)
+        await runtime.run()
+        await runtime.authorize("admin")
+        async def fail(*args):
+            raise RateLimited()
+        runtime.discover = fail
+        self.assertEqual((await runtime.run(write=True)).cache_state, "stale")
+        self.assertEqual(backend.writes, 0)
+        restored, other, _ = make_runtime(store=consent, discovery_store=disk, discover=fail)
+        await restored.load()
+        self.assertEqual(restored.status.state, "cached_stale")
+        with self.assertRaisesRegex(Blocked, "successful_scan_required"):
+            await restored.export("admin")
+        await restored.run(write=True)
+        self.assertEqual(other.writes, 0)
+
+    async def test_cache_failure_prevents_native_registration(self):
+        class Broken(Store):
+            async def async_save(self, data):
+                raise Blocked("disk_write_failed")
+        runtime, backend, _ = make_runtime(discovery_store=Broken())
+        await runtime.authorize("admin")
+        status = await runtime.run(write=True)
+        self.assertEqual(status.error, "disk_write_failed")
+        self.assertEqual(backend.writes, 0)
+
+    async def test_cleanup_never_prunes_recovery_journal(self):
+        runtime, backend, _ = make_runtime()
+        await runtime.authorize("admin")
+        await runtime.run(write=True)
+        async def empty(*args):
+            return ()
+        runtime.discover = empty
+        await runtime.run(write=True)
+        self.assertEqual((await runtime.cache.load()).candidates, ())
+        self.assertEqual(await runtime.journal.load(), {1: "registered"})
+        self.assertEqual(backend.writes, 1)
+        self.assertEqual(len(backend.entries), 1)
+
+    async def test_transient_http_cache_released(self):
+        from custom_components.marketplace_sync.discovery import GitHub
+        class Transport:
+            async def get(self, url, headers):
+                return 200, {"ETag":"test"}, b'{"ok":true}'
+        runtime, _, _ = make_runtime()
+        client = GitHub(Transport())
+        runtime.client = client
+        await client.get("/test")
+        self.assertTrue(client._cache)
+        await runtime.run()
+        self.assertFalse(client._cache)
+        self.assertEqual(client._cache_bytes, 0)
