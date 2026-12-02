@@ -283,10 +283,10 @@ class Runtime:
                    if c.full_name.casefold() == name.casefold()}
         return next(iter(matches)) if len(matches) == 1 else None
 
-    async def repository_results(self, user_id):
+    async def repository_results(self, user_id, *, include_targets=False):
         if self.closed or not user_id or await self.admin(user_id) is not True:
             raise Blocked("admin_required")
-        return await self.cache.results()
+        return await self.cache.results(include_targets=include_targets)
 
     async def export(self, user_id):
         async with self.lock:

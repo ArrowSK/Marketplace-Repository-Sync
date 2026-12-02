@@ -71,6 +71,28 @@ class UIActionSmoke(unittest.IsolatedAsyncioTestCase):
         self.assertIn("back", result["menu_options"])
         self.assertIn("repository_results", result["menu_options"])
 
+    async def test_review_selection_has_native_menu_labels(self):
+        from unittest.mock import patch, PropertyMock
+        flow = config_flow.OptionsFlow()
+        flow.flow_id = "fixture"
+        flow.handler = "marketplace_sync"
+        row={"repository":"Owner/One","repository_id":1,"status":"review","reason":"missing_hacs_manifest"}
+        runtime=SimpleNamespace(repository_results=AsyncMock(return_value=((row,),True)),
+            repository_target=AsyncMock(return_value=(1,"Owner/One")))
+        entry=SimpleNamespace(runtime_data=runtime)
+        flow.hass=SimpleNamespace(config_entries=SimpleNamespace(async_loaded_entries=lambda _: [entry]))
+        with patch.object(config_flow,"options_admin",AsyncMock(return_value="fixture")), patch.object(
+                config_flow.OptionsFlow,"config_entry",new_callable=PropertyMock,return_value=entry):
+            result=await flow.async_step_repository_results()
+            self.assertEqual(result["menu_options"],["repository_0","back"])
+            self.assertEqual(result["description_placeholders"]["repo0"],"Owner/One")
+            detail=await flow.async_step_repository_0()
+            self.assertEqual(detail["step_id"],"repository_detail")
+            self.assertIn("retry_selected",detail["menu_options"])
+            runtime.repository_target.return_value=(2,"Owner/One")
+            stale=await flow.async_step_repository_0()
+            self.assertEqual(stale["step_id"],"result_action_failed")
+
     async def test_selected_retry_uses_only_target(self):
         runtime = SimpleNamespace(run=AsyncMock(return_value=Status(state="complete",registered=1)),
             repository_results=AsyncMock(return_value=(({"repository":"Owner/One","status":"registered",

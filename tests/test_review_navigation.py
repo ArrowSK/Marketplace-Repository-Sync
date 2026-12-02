@@ -42,3 +42,12 @@ class SelectedRepositoryTests(unittest.IsolatedAsyncioTestCase):
         result=await runtime.run(write=True,user_id="admin",target=(C.repository_id,C.full_name))
         self.assertEqual(result.review,1)
         self.assertEqual(backend.writes,0)
+
+    async def test_result_selection_pins_identity_from_same_snapshot(self):
+        runtime,_,_=make_runtime()
+        await runtime.run(write=False)
+        rows,fresh=await runtime.repository_results("admin",include_targets=True)
+        self.assertTrue(fresh)
+        self.assertEqual(rows[0]["repository_id"],C.repository_id)
+        plain,_=await runtime.repository_results("admin")
+        self.assertNotIn("repository_id",plain[0])

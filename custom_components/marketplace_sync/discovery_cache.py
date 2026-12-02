@@ -156,7 +156,7 @@ class DiscoveryCache:
             return
         await self.store.async_save(data)
 
-    async def results(self):
+    async def results(self, *, include_targets=False):
         data=await self.store.async_load()
         cached=self._decode(data)
         if cached is None:
@@ -173,4 +173,10 @@ class DiscoveryCache:
                        or not isinstance(r["reason"],str) or len(r["reason"])>200 for r in rows)):
             raise Blocked("invalid_discovery_cache")
         order={"review":0,"deferred":1,"ready":2,"registered":3,"existing":4,"skipped":5}
+        if include_targets:
+            identities = {}
+            for candidate in cached.candidates:
+                identities.setdefault(candidate.full_name.casefold(), set()).add(candidate.repository_id)
+            rows = [{**row, "repository_id": next(iter(ids)) if len(ids) == 1 else None}
+                    for row in rows if (ids := identities.get(row["repository"].casefold(), set()))]
         return tuple(sorted(rows,key=lambda r:(order[r["status"]],r["repository"].casefold()))),cached.fresh

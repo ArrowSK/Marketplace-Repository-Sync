@@ -156,7 +156,7 @@ class OptionsFlow(config_entries.OptionsFlow):
         if entry not in self.hass.config_entries.async_loaded_entries(DOMAIN):
             return self._result_menu("not_ready")
         try:
-            rows, fresh = await entry.runtime_data.repository_results(user_id)
+            rows, fresh = await entry.runtime_data.repository_results(user_id, include_targets=True)
         except Blocked as exc:
             return self._result_menu("action_failed", {"reason": str(exc)})
         if not rows:
@@ -197,10 +197,12 @@ class OptionsFlow(config_entries.OptionsFlow):
             target = await entry.runtime_data.repository_target(user_id, row["repository"])
         except Blocked as exc:
             return self._result_menu("action_failed", {"reason": str(exc)})
-        self._selected = target
+        if row.get("repository_id") is not None and (target is None or target[0] != row["repository_id"]):
+            return self._result_menu("action_failed", {"reason": "repository_selection_changed"})
+        self._selected = target if row.get("repository_id") is not None else None
         from .review import render_rows
         options = ["review_list", "back"]
-        if target is not None and row["status"] in ("review", "deferred", "ready"):
+        if self._selected is not None and row["status"] in ("review", "deferred", "ready"):
             options.insert(0, "retry_selected")
         return self.async_show_menu(step_id="repository_detail",
             menu_options=options, description_placeholders={"repository": render_rows((row,))})
