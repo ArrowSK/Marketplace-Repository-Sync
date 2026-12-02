@@ -55,7 +55,8 @@ def check_contract(manager, kind):
             require_method(manager, "async_detect_categories", "Owner/Repo")
             if type(manager.github_connected) is not bool:
                 raise Blocked("backend_incompatible")
-            if manager.unreachable_feeds is None or manager.unreachable_categories is None:
+            if not all(isinstance(v, (list, tuple, set, frozenset, dict))
+                       for v in (manager.unreachable_feeds, manager.unreachable_categories)):
                 raise Blocked("backend_incompatible")
         elif not hasattr(manager.configuration, "token") or not hasattr(manager, "githubapi"):
             raise Blocked("backend_incompatible")

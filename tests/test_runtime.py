@@ -319,3 +319,13 @@ class ReleaseSafetyTests(unittest.IsolatedAsyncioTestCase):
         with patch("custom_components.marketplace_sync.runtime.MAX_SCAN_ROWS", 0):
             self.assertEqual((await runtime.run(write=True)).error, "scan_repository_limit")
         self.assertEqual(backend.writes, 0)
+
+    async def test_preview_remains_available_when_backend_changes(self):
+        runtime, backend, _ = make_runtime()
+        await runtime.authorize("admin")
+        async def incompatible(*args):
+            raise Blocked("backend_incompatible")
+        runtime.backend_factory = incompatible
+        self.assertEqual((await runtime.run(write=False)).state, "preview")
+        self.assertEqual((await runtime.run(write=True)).error, "backend_incompatible")
+        self.assertEqual(backend.writes, 0)

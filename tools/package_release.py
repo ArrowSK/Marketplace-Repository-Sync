@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 COMPONENT = ROOT / "custom_components" / "marketplace_sync"
 NAME = "marketplace_sync.zip"
 REQUIRED = {"__init__.py", "manifest.json", "config_flow.py", "services.yaml",
-            "translations/en.json", "brand/icon.png", "brand/icon@2x.png"}
+            "translations/en.json", "translations/hu.json", "translations/ru.json",
+            "translations/uk.json", "brand/icon.png", "brand/icon@2x.png"}
 
 
 def png_size(data):

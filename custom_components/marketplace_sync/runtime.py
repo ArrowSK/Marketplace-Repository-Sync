@@ -142,8 +142,14 @@ class Runtime:
                     raise Blocked("authorizing_admin_required")
                 backend_name = "none"
                 reasons = Counter()
+                backend = None
                 if principal and await self.admin(principal) is True:
-                    backend = await self.backend_factory(principal, tuple(candidates), self.settings)
+                    try:
+                        backend = await self.backend_factory(principal, tuple(candidates), self.settings)
+                    except Blocked:
+                        if write:
+                            raise
+                if backend is not None:
                     if write and (not self.armed or self.record["backend_scope"] != backend.authorization_scope):
                         self.record = None
                         await self.consent_store.async_save({})
@@ -157,6 +163,8 @@ class Runtime:
                         self.registered(names, backend_name)
                     state = "review_required" if report.halted else "complete"
                 else:
+                    if write:
+                        raise Blocked("registration_not_authorized")
                     preview = plan(candidates, Snapshot((), frozenset(), frozenset(), CATEGORIES), {})
                     counts = Counter(o.status for o in preview)
                     state = "preview"

@@ -78,6 +78,11 @@ class ContractSmoke(unittest.TestCase):
         strings = json.loads((root / "strings.json").read_text())
         self.assertEqual(strings, json.loads((root / "translations/en.json").read_text()))
         self.assertEqual(set(strings["entity"]["sensor"]), set(sensor.KEYS))
+        for key, options in sensor.ENUM_STATES.items():
+            self.assertEqual(set(strings["entity"]["sensor"][key]["state"]), set(options))
+        for language in ("hu", "ru", "uk"):
+            translated = json.loads((root / "translations" / (language + ".json")).read_text())
+            self.assertEqual(set(translated["entity"]["sensor"]), set(sensor.KEYS))
 
 
 if __name__ == "__main__":
