@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2 — native inventory compatibility
+
+- Accept hyphenated domains already present in native Marketplace/HACS inventory, matching Marketplace's documented validator.
+- Preserve stricter discovery validation and all registration safety checks. Unsafe path-like domains remain blocked.
+- Add regression tests for existing installed repositories, local inventory and native validator parity.
+
 ## 1.1.1 — security hardening
 
 - Strict, bounded canonical safety-feed reads; no silent filtering or redirect following.

@@ -332,3 +332,31 @@ class CapabilityTests(unittest.IsolatedAsyncioTestCase):
         m.accepted = False
         with self.assertRaisesRegex(Blocked,"warning_not_accepted"):
             await backend(m,version="2028.1.0").snapshot()
+
+class NativeDomainRegressionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_native_hyphen_does_not_block_unrelated_registration(self):
+        for kind, version in (("marketplace","2026.11.3"),("hacs","2.0.5")):
+            m = Manager()
+            m.repositories.list_all.append(NS(data=NS(
+                id="2",full_name="Other/Legacy",category="integration",
+                domain="legacy-domain",installed=True)))
+            async def domains():
+                return {"legacy-domain","another_domain"}
+            adapter = backend(m,kind=kind,version=version,domains=domains)
+            inventory = await adapter.snapshot()
+            self.assertEqual(inventory.entries[0].domain,"legacy-domain")
+            report = await Reconciler(adapter,MemoryJournal()).run([candidate()],register=True)
+            self.assertEqual(report.outcomes[0].status,"registered")
+            self.assertTrue(m.repositories.list_all[0].data.installed)
+    async def test_native_unsafe_domains_still_block(self):
+        for domain in ("../escape","some/path","a.b","a\\b","bad domain"):
+            m = Manager()
+            m.repositories.list_all.append(NS(data=NS(
+                id="2",full_name="Other/Legacy",category="integration",
+                domain=domain,installed=True)))
+            with self.assertRaisesRegex(Blocked,"invalid_native_domain"):
+                await backend(m).snapshot()
+            self.assertFalse(m.writes)
+    async def test_new_candidate_domain_remains_strict(self):
+        result = plan([candidate(domain="new-domain")],state(),{})
+        self.assertEqual(result[0].reason,"invalid_candidate")

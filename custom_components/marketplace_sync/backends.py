@@ -10,7 +10,9 @@ import inspect
 import re
 
 from .registration import Blocked, CATEGORIES, Entry, Snapshot, valid_name
-from .discovery import DOMAIN
+# Marketplace's native catalogue explicitly allows hyphens in integration
+# domains. Keep discovery's stricter new-candidate validation separate.
+NATIVE_DOMAIN = re.compile(r"[a-z0-9_-]+")
 
 # Minimum baselines, not upper bounds or release allowlists.
 def supported_backend(kind, version):
@@ -122,7 +124,7 @@ class NativeBackend:
         # Caller must return the complete current critical names or raise.
         blocked.update(critical)
         domains = frozenset(domain_inventory)
-        if any(not isinstance(d, str) or not DOMAIN.fullmatch(d) for d in domains):
+        if any(not isinstance(d, str) or not NATIVE_DOMAIN.fullmatch(d) for d in domains):
             raise Blocked("invalid_domain_inventory")
         if any(not valid_name(n) for n in blocked):
             raise Blocked("invalid_native_blocklist")
@@ -134,7 +136,7 @@ class NativeBackend:
                     or not isinstance(d.category, str)):
                 raise Blocked("invalid_native_inventory")
             domain = d.domain or None
-            if domain is not None and (not isinstance(domain, str) or not DOMAIN.fullmatch(domain)):
+            if domain is not None and (not isinstance(domain, str) or not NATIVE_DOMAIN.fullmatch(domain)):
                 raise Blocked("invalid_native_domain")
             rows.append(Entry(int(d.id), d.full_name, str(d.category), domain, d.installed))
         return Snapshot(tuple(rows), frozenset(blocked), domains,

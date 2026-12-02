@@ -18,7 +18,7 @@
   </p>
 </div>
 
-> **Pre-release software.** Version 1.1.1 includes security hardening, four languages and forward-compatible backend detection. Runtime compatibility remains pending. Do not install from main or use a published release without controlled validation.
+> **Pre-release software.** Version 1.1.2 includes security hardening, four languages and forward-compatible backend detection. Runtime compatibility remains pending. Do not install from main or use a published release without controlled validation.
 
 ## Why this project?
 

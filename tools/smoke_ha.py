@@ -51,6 +51,10 @@ class ContractSmoke(unittest.TestCase):
         self.assertIsInstance(register, ast.AsyncFunctionDef)
         self.assertTrue((root / "utils" / "data.py").is_file())
         self.assertTrue((root / "data_client.py").is_file())
+        from homeassistant.components.marketplace.utils.validate import VALID_DOMAIN
+        from custom_components.marketplace_sync.backends import NATIVE_DOMAIN
+        for value in ("legacy-domain", "normal_domain", "../escape", "a/b", "a.b"):
+            self.assertEqual(bool(NATIVE_DOMAIN.fullmatch(value)), bool(VALID_DOMAIN.fullmatch(value)))
 
     def test_form_accepts_account_and_retains_token(self):
         fields = config_flow.schema({})
