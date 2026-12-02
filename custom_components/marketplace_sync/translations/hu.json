@@ -26,6 +26,17 @@
   "options": {
     "step": {
       "init": {
+        "title": "Tárolók szinkronizálása",
+        "description": "Kezelje a regisztrációt és a feliratkozásokat. Az automatikus regisztráció nem telepít tárolókat.",
+        "menu_options": {
+          "subscriptions": "Feliratkozási beállítások",
+          "authorize_and_sync": "Engedélyezés és szinkronizálás most",
+          "authorize": "Automatikus regisztráció engedélyezése",
+          "sync": "Szinkronizálás most",
+          "revoke": "Regisztráció engedélyének visszavonása"
+        }
+      },
+      "subscriptions": {
         "title": "Feliratkozás tárolókra",
         "description": "Adja meg a GitHub-felhasználóneveket (például ArrowSK) vagy az org:NAME formátumú szervezeteket, soronként egyet. Az integráció automatikusan felderíti a tárolókat és karbantartja a helyi katalógust. A külső JSON-katalógusok opcionálisak. A módosítások visszavonják az automatikus regisztráció engedélyét. A token megtartásához hagyja üresen a mezőt.",
         "data": {
@@ -38,10 +49,51 @@
           "clear_token": "Mentett GitHub-token törlése",
           "catalogues": "Opcionális külső JSON-katalógusok URL-jei"
         }
+      },
+      "authorize_and_sync": {
+        "title": "Engedélyezés és szinkronizálás most",
+        "description": "Engedélyezze a jelenlegi feliratkozásokat és regisztrálja az alkalmas tárolókat most. A későbbi ellenőrzések automatikusak.",
+        "data": {
+          "confirm": "Megerősítés"
+        }
+      },
+      "authorize": {
+        "title": "Automatikus regisztráció engedélyezése",
+        "description": "Engedélyezze a jelenlegi feliratkozások automatikus regisztrációját.",
+        "data": {
+          "confirm": "Megerősítés"
+        }
+      },
+      "sync": {
+        "title": "Szinkronizálás most",
+        "description": "Regisztrálja az alkalmas tárolókat a meglévő engedéllyel.",
+        "data": {
+          "confirm": "Megerősítés"
+        }
+      },
+      "revoke": {
+        "title": "Regisztráció engedélyének visszavonása",
+        "description": "Tiltsa le az automatikus regisztrációt a tárolók eltávolítása nélkül.",
+        "data": {
+          "confirm": "Megerősítés"
+        }
       }
     },
     "error": {
-      "invalid_settings": "Ellenőrizze a feliratkozásokat, a katalógusok URL-jeit, a témát, a kizárásokat és az időközt."
+      "invalid_settings": "Ellenőrizze a feliratkozásokat, a katalógusok URL-jeit, a témát, a kizárásokat és az időközt.",
+      "confirmation_required": "A folytatáshoz erősítse meg a műveletet."
+    },
+    "progress": {
+      "running": "A kérés feldolgozása folyamatban. A felderítés és az ellenőrzés időbe telhet."
+    },
+    "abort": {
+      "admin_required": "Hitelesített rendszergazda szükséges.",
+      "not_ready": "Az integráció nem áll készen.",
+      "busy": "Másik művelet fut. Próbálkozzon újra a befejezése után.",
+      "authorized": "Az automatikus regisztráció engedélyezve.",
+      "revoked": "Az automatikus regisztráció letiltva.",
+      "sync_result": "A szinkronizálás befejeződött. Regisztrált: {registered}. Már jelen van: {existing}. Felülvizsgálat: {review}. Halasztva: {deferred}.",
+      "action_failed": "A művelet blokkolva: {reason}. Ellenőrizze a diagnosztikát."
     }
   },
   "entity": {

@@ -58,6 +58,10 @@ Subscribe to public JSON files on raw.githubusercontent.com as well as GitHub ac
 
 Minimum Core 2026.8.0; native Marketplace from 2026.11.0, legacy HACS from 2.0.5. No maximum version or per-release allowlist. Runtime capability checks fail closed on incompatible native APIs. Compatible upgrades do not require reauthorization; store replacement or changed settings do. English, Hungarian, Russian and Ukrainian follow Home Assistant's UI language. Diagnostic codes remain stable for troubleshooting. See the [controlled installation guide](docs/installation.md), [release gate](docs/checkpoint-6.md), [changelog](CHANGELOG.md) and [security policy](SECURITY.md), [security review](docs/security-review.md). Use the latest security release for controlled testing.
 
+## Manage from Home Assistant
+
+Open **Settings → Devices & services → Marketplace Repository Sync → Configure**. Choose **Authorize and synchronize now** to confirm registration and run the first synchronization. Separate actions authorize, synchronize or revoke registration, and Subscription settings edits the sources. The configuration UI uses the authenticated administrator; no YAML is required. Existing Developer Tools actions remain supported.
+
 ## Safety by design
 
 The synchronizer will register repositories only; it will never automatically install, update, uninstall, remove or replace integrations. Native Marketplace/HACS remains responsible for installation and version management. Third-party integrations are not security-reviewed merely because they are discovered. An administrator must explicitly authorize subscriptions and retain native security checks.

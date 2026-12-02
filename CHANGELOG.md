@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.1.2 — native inventory compatibility
+## 1.1.2 — native inventory compatibility and configuration UI
+
+- Configure menu offers authorize and synchronize, authorization, synchronization and revocation without YAML; authenticated request principal is checked and all four languages are supported.
 
 - Accept hyphenated domains already present in native Marketplace/HACS inventory, matching Marketplace's documented validator.
 - Preserve stricter discovery validation and all registration safety checks. Unsafe path-like domains remain blocked.

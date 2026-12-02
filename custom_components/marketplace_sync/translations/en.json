@@ -26,6 +26,17 @@
   "options": {
     "step": {
       "init": {
+        "title": "Repository Sync",
+        "description": "Manage registration and subscriptions. Automatic registration never installs repositories.",
+        "menu_options": {
+          "subscriptions": "Subscription settings",
+          "authorize_and_sync": "Authorize and synchronize now",
+          "authorize": "Authorize automatic registration",
+          "sync": "Synchronize now",
+          "revoke": "Revoke registration authorization"
+        }
+      },
+      "subscriptions": {
         "title": "Repository subscriptions",
         "description": "Enter GitHub usernames (e.g. ArrowSK) or org:NAME, one per line. The integration discovers repositories and maintains its own local catalogue automatically. External JSON catalogues are optional. Changes revoke automatic registration. Leave token blank to retain it.",
         "data": {
@@ -38,10 +49,51 @@
           "clear_token": "Clear saved GitHub token",
           "catalogues": "Optional external JSON catalogue URLs"
         }
+      },
+      "authorize_and_sync": {
+        "title": "Authorize and synchronize now",
+        "description": "Authorize the current subscriptions and register eligible repositories now. Future scans run automatically.",
+        "data": {
+          "confirm": "Confirm"
+        }
+      },
+      "authorize": {
+        "title": "Authorize automatic registration",
+        "description": "Authorize automatic registration for the current subscriptions.",
+        "data": {
+          "confirm": "Confirm"
+        }
+      },
+      "sync": {
+        "title": "Synchronize now",
+        "description": "Register eligible repositories using the existing authorization.",
+        "data": {
+          "confirm": "Confirm"
+        }
+      },
+      "revoke": {
+        "title": "Revoke registration authorization",
+        "description": "Disable automatic registration without removing repositories.",
+        "data": {
+          "confirm": "Confirm"
+        }
       }
     },
     "error": {
-      "invalid_settings": "Check the subscriptions, catalogue URLs, topic, exclusions and interval."
+      "invalid_settings": "Check the subscriptions, catalogue URLs, topic, exclusions and interval.",
+      "confirmation_required": "Confirm the action to continue."
+    },
+    "progress": {
+      "running": "Processing the request. Discovery and validation may take some time."
+    },
+    "abort": {
+      "admin_required": "An authenticated administrator is required.",
+      "not_ready": "The integration is not ready.",
+      "busy": "Another operation is running. Try again after it completes.",
+      "authorized": "Automatic registration is authorized.",
+      "revoked": "Automatic registration is disabled.",
+      "sync_result": "Synchronization finished. Registered: {registered}. Already present: {existing}. Review: {review}. Deferred: {deferred}.",
+      "action_failed": "Action blocked: {reason}. Check diagnostics."
     }
   },
   "entity": {

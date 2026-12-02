@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
+from unittest.mock import AsyncMock
 
 from homeassistant.const import __version__
 from homeassistant.core import CoreState, SupportsResponse
@@ -21,6 +22,32 @@ from homeassistant.helpers.storage import Store
 from homeassistant import config_entries
 from custom_components.marketplace_sync import config_flow, sensor, button, ha_backend, diagnostics
 from custom_components.marketplace_sync.runtime import Status
+
+
+class UIActionSmoke(unittest.IsolatedAsyncioTestCase):
+    async def test_ui_uses_authenticated_principal(self):
+        from homeassistant.components.http import KEY_AUTHENTICATED, KEY_HASS_USER
+        from unittest.mock import patch
+        class Request(dict):
+            method = "POST"
+            path = "/api/config/config_entries/options/flow/fixture"
+        user = SimpleNamespace(id="fixture-admin", is_active=True, is_admin=True, system_generated=False)
+        req = Request({KEY_AUTHENTICATED: True, KEY_HASS_USER: user})
+        with patch.object(ha_backend, "admin", AsyncMock(return_value=True)) as check:
+            self.assertEqual(await config_flow.options_admin(None, req, "fixture"), user.id)
+            check.assert_awaited_once_with(None, user.id)
+            self.assertIsNone(await config_flow.options_admin(None, req, "wrong"))
+            user.is_admin = False
+            self.assertIsNone(await config_flow.options_admin(None, req, "fixture"))
+            self.assertIsNone(await config_flow.options_admin(None, None, "fixture"))
+    async def test_ui_combined_action_uses_same_runtime(self):
+        runtime = SimpleNamespace(authorize=AsyncMock(), revoke=AsyncMock(), run=AsyncMock(return_value=Status(state="complete", registered=2)))
+        reason, details = await config_flow.run_ui_action(runtime, "authorize_and_sync", "fixture")
+        self.assertEqual((reason, details["registered"]), ("sync_result", "2"))
+        runtime.authorize.assert_awaited_once_with("fixture")
+        runtime.run.assert_awaited_once_with(write=True,user_id="fixture")
+        await config_flow.run_ui_action(runtime, "revoke", "fixture")
+        runtime.revoke.assert_awaited_once_with("fixture")
 
 
 class ContractSmoke(unittest.TestCase):
