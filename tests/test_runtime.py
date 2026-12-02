@@ -183,3 +183,40 @@ class VerifiedStoreTests(unittest.IsolatedAsyncioTestCase):
             Path(store.path).rename(store.path + ".corrupt.test")
             with self.assertRaisesRegex(Blocked, "sync_storage_corrupt"):
                 await verified.async_load()
+
+class CatalogueRuntimeTests(unittest.IsolatedAsyncioTestCase):
+    URL = "https://raw.githubusercontent.com/Owner/Collection/main/catalogue.json"
+
+    async def test_mixed_source_export_and_dedup(self):
+        runtime, backend, _ = make_runtime(parse_settings({"sources":"ArrowSK","catalogues":self.URL}))
+        async def catalogue(*args):
+            return (C,)
+        runtime.catalogue_scan = catalogue
+        with self.assertRaisesRegex(Blocked,"successful_scan_required"):
+            await runtime.export("admin")
+        status = await runtime.run()
+        self.assertEqual(status.discovered,1)
+        self.assertEqual(status.eligible,1)
+        self.assertEqual((await runtime.export("admin"))["repositories"],
+                         [{"repository":"ArrowSK/Test","id":1,"category":"integration"}])
+        with self.assertRaisesRegex(Blocked,"admin_required"):
+            await runtime.export("not-admin")
+        await runtime.authorize("admin")
+        await runtime.run(write=True)
+        self.assertEqual(backend.writes,1)
+
+    async def test_catalogue_failure_prevents_writes_and_invalidates_export(self):
+        runtime, backend, _ = make_runtime(parse_settings({"sources":"ArrowSK","catalogues":self.URL}))
+        async def catalogue(*args):
+            return ()
+        runtime.catalogue_scan = catalogue
+        await runtime.run()
+        await runtime.export("admin")
+        await runtime.authorize("admin")
+        async def broken(*args):
+            raise RateLimited()
+        runtime.catalogue_scan = broken
+        self.assertEqual((await runtime.run(write=True)).state,"rate_limited")
+        self.assertEqual(backend.writes,0)
+        with self.assertRaisesRegex(Blocked,"successful_scan_required"):
+            await runtime.export("admin")

@@ -4,9 +4,9 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from .discovery import RateLimited, scan
+from .discovery import DiscoveryError, RateLimited, scan
 from .catalogue import CatalogueClient, scan_catalogues, export_catalogue
-from .registration import Blocked, Reconciler
+from .registration import Blocked, CATEGORIES, Reconciler, Snapshot, plan
 from .settings import authorized
 
 
@@ -117,10 +117,10 @@ class Runtime:
                         self.registered(names, backend_name)
                     state = "review_required" if report.halted else "complete"
                 else:
-                    counts = Counter(c.status for c in candidates)
-                    counts["ready"] = counts.pop("candidate", 0)
+                    preview = plan(candidates, Snapshot((), frozenset(), frozenset(), CATEGORIES), {})
+                    counts = Counter(o.status for o in preview)
                     state = "preview"
-                    reasons = Counter(c.reason for c in candidates if c.status == "review")
+                    reasons = Counter(o.reason for o in preview if o.status == "review")
                 self._export_candidates = tuple(candidates)
                 self.publish(Status(state=state, discovered=len({c.repository_id for c in candidates}),
                                     eligible=counts["ready"], registered=counts["registered"],
@@ -146,7 +146,10 @@ class Runtime:
                 raise Blocked("admin_required")
             if self._export_candidates is None:
                 raise Blocked("successful_scan_required")
-            return export_catalogue(self._export_candidates)
+            try:
+                return export_catalogue(self._export_candidates)
+            except DiscoveryError as exc:
+                raise Blocked(str(exc)) from exc
 
     async def close(self):
         self.closed = True
