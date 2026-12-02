@@ -18,7 +18,7 @@ permissions:
 
 concurrency:
   group: release-gate-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   offline:
@@ -97,8 +97,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_COMMIT: ${{ github.sha }}
+          RELEASE_REF: ${{ github.ref }}
         run: |
           set -euo pipefail
+          current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/${RELEASE_REF#refs/}" --jq .object.sha)"
+          if [ "$current" != "$RELEASE_COMMIT" ]; then
+            echo "Release branch changed during validation; refusing stale publication"
+            exit 1
+          fi
           if gh release view v1.0.0 >/dev/null 2>&1; then
             echo "v1.0.0 already exists; refusing to overwrite"
             exit 1
