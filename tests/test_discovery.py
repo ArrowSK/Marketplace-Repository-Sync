@@ -82,6 +82,12 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(result), 101)
         self.assertEqual(len(fake.calls), 2)
         self.assertIn("/orgs/Owner/", fake.calls[0][0])
+        self.assertIn("type=public&", fake.calls[0][0])
+
+    async def test_user_listing_query(self):
+        fake = Fake([])
+        await repositories(GitHub(fake), Subscription("Owner"))
+        self.assertIn("/users/Owner/repos?type=owner&", fake.calls[0][0])
 
     async def test_page_bound(self):
         fake = Fake([repo(str(i), i) for i in range(1, 101)])

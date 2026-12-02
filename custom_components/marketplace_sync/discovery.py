@@ -159,11 +159,12 @@ async def repositories(client: GitHub, source: Subscription, max_pages=100):
     if not 1 <= max_pages <= 1000:
         raise ValueError("Invalid page bound")
     prefix = "users" if source.kind == "user" else "orgs"
+    repo_type = "owner" if source.kind == "user" else "public"
     seen = set()
     rows = []
     for page in range(1, max_pages + 1):
         batch = await client.get(
-            f"/{prefix}/{source.owner}/repos?type=public&sort=full_name&direction=asc&per_page=100&page={page}"
+            f"/{prefix}/{source.owner}/repos?type={repo_type}&sort=full_name&direction=asc&per_page=100&page={page}"
         )
         if not isinstance(batch, list) or len(batch) > 100:
             raise DiscoveryError("Malformed repository listing")

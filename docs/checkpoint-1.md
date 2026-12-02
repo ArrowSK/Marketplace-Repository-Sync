@@ -43,11 +43,11 @@ Optional write test: append `--register` on a disposable instance, with a known 
 - [x] Verify HACS list/add behavior and success-envelope limitation.
 - [x] Identify manager entry points and category enum mapping.
 - [ ] Pin and test a supported released HACS version.
-- [ ] Run offline probe checks.
+- [x] Run offline probe checks.
 - [ ] Stage HA 2026.11.x and legacy HA/HACS: list, detect/classify, register exactly one test repository, verify uninstalled, rerun without duplicate.
 - [ ] Verify refusal for wrong category, removed/blocked repository, rate limit, missing GitHub connection, admin without accepted warning, non-admin.
 - [ ] Verify catalogue entry persists after staging restart; no change to previously installed components or entities.
 - [ ] Validate an authorized in-process adapter without a stored extra admin token; choose production transport only after tests pass.
 - [ ] Read-only production scan via HA MCP; record exact installed Core/store versions before any production registration.
 
-No live HA test has been performed. The source contract is established; end-to-end feasibility and persistence are not yet proven. Do not treat this checkpoint as released software.
+No live HA test has been performed. Maintainer decision (2026-12-02): defer all live Home Assistant testing until the stable release is ready and explicitly authorized. Offline syntax and contract tests passed in [GitHub Actions](https://github.com/ArrowSK/Marketplace-Repository-Sync/actions/runs/46911149320). The source contract is established; end-to-end feasibility and persistence are not yet proven. Do not treat this checkpoint as released software.
