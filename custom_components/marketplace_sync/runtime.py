@@ -145,6 +145,8 @@ class Runtime:
                 if principal and await self.admin(principal) is True:
                     backend = await self.backend_factory(principal, tuple(candidates), self.settings)
                     if write and (not self.armed or self.record["backend_scope"] != backend.authorization_scope):
+                        self.record = None
+                        await self.consent_store.async_save({})
                         raise Blocked("backend_reauthorization_required")
                     report = await Reconciler(backend, self.journal).run(candidates, register=write)
                     counts = Counter(o.status for o in report.outcomes)

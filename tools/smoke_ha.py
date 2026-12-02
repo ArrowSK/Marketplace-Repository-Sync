@@ -6,7 +6,9 @@ forms/entities are constructed with synthetic fixtures.
 """
 from __future__ import annotations
 
+import ast
 import inspect
+import homeassistant
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -31,6 +33,24 @@ class ContractSmoke(unittest.TestCase):
         self.assertTrue(hasattr(SupportsResponse, "ONLY"))
         self.assertTrue(callable(ha_backend.admin))
         self.assertTrue(callable(diagnostics.async_get_config_entry_diagnostics))
+
+    def test_native_marketplace_source_contract(self):
+        if not __version__.startswith("2026.11."):
+            self.skipTest("Marketplace is not the selected native store on legacy Core")
+        root = Path(homeassistant.__file__).parent / "components" / "marketplace"
+        source = ast.parse((root / "base.py").read_text())
+        methods = {node.name: node for node in ast.walk(source)
+                   if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+        for name in ("async_detect_categories", "async_register_repository",
+                     "warning_accepted", "github_connected"):
+            self.assertIn(name, methods)
+        register = methods["async_register_repository"]
+        self.assertIn("repository_full_name", [arg.arg for arg in register.args.args])
+        self.assertIn("category", [arg.arg for arg in register.args.args])
+        self.assertIn("check", [arg.arg for arg in register.args.kwonlyargs])
+        self.assertIsInstance(register, ast.AsyncFunctionDef)
+        self.assertTrue((root / "utils" / "data.py").is_file())
+        self.assertTrue((root / "data_client.py").is_file())
 
     def test_form_accepts_account_and_retains_token(self):
         fields = config_flow.schema({})

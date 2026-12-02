@@ -15,7 +15,7 @@ References: [Core 2026.11.3 Marketplace](https://github.com/home-assistant/core/
 - Optimize existing-domain lookups; preserve cross-source checks, write-ahead holds, native postcondition and native storage writer.
 - No dependency on additional integration packages; uses HA-provided libraries. No execution of repository content, no extra HA tokens, no native storage modification.
 - Original brand rendered into 256/512 px PNGs during packaging. ZIP contains only the integration directory contents; deterministic names and checksum.
-- Offline tests and real HA package import/schema/entity smoke checks run on isolated CI, not a live HA instance. No network access to household systems. CI downloads public dependencies only.
+- Offline tests and real HA package import/schema/entity and native Marketplace source-signature smoke checks run on isolated CI, not a live HA instance. No network access to household systems. CI downloads public dependencies only.
 
 ## Residual risk and release gate
 

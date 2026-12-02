@@ -297,6 +297,8 @@ class ReleaseSafetyTests(unittest.IsolatedAsyncioTestCase):
         await runtime.authorize("admin")
         backend.authorization_scope = "hacs:fixture:entry"
         self.assertEqual((await runtime.run(write=True)).error, "backend_reauthorization_required")
+        self.assertFalse(runtime.armed)
+        self.assertEqual(await runtime.consent_store.async_load(), {})
         self.assertEqual(backend.writes, 0)
         await runtime.authorize("admin")
         self.assertEqual((await runtime.run(write=True)).registered, 1)
