@@ -135,3 +135,35 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             await task
         self.assertEqual(backend.writes, 0)
         self.assertTrue(runtime.closed)
+
+class VerifiedStoreTests(unittest.IsolatedAsyncioTestCase):
+    async def test_silent_write_failure_and_corruption(self):
+        from pathlib import Path
+        import tempfile
+        import json
+        from custom_components.marketplace_sync.verified_store import VerifiedStore
+
+        class Hass:
+            async def async_add_executor_job(self, fn, *args):
+                return fn(*args)
+
+        class Silent:
+            key = "marketplace_sync.journal"
+            async def async_save(self, data):
+                pass
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = Silent()
+            store.path = str(Path(directory) / store.key)
+            verified = VerifiedStore(Hass(), store)
+            self.assertIsNone(await verified.async_load())
+            with self.assertRaisesRegex(Blocked, "sync_storage_write_unverified"):
+                await verified.async_save({"schema":1,"repositories":{"1":"pending"}})
+            Path(store.path).write_text(json.dumps({"key":store.key,"version":1,"data":{"ok":True}}))
+            self.assertEqual(await verified.async_load(), {"ok":True})
+            Path(store.path).write_text("corrupt")
+            with self.assertRaisesRegex(Blocked, "sync_storage_unreadable"):
+                await verified.async_load()
+            Path(store.path).rename(store.path + ".corrupt.test")
+            with self.assertRaisesRegex(Blocked, "sync_storage_corrupt"):
+                await verified.async_load()

@@ -2,7 +2,7 @@
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
-import voluptuous as vol
+from .schema import schema as vol
 
 from .const import DEFAULTS, DOMAIN, NAME
 from .settings import parse_settings

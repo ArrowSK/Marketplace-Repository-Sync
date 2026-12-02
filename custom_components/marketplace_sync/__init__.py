@@ -14,7 +14,7 @@ async def async_setup(hass, config):
     """Register admin-only actions, including explicit user-context enforcement."""
     from homeassistant.exceptions import HomeAssistantError
     from homeassistant.helpers.service import async_register_admin_service
-    import voluptuous as vol
+    from .schema import schema as vol
     from .ha_backend import admin
     async def handle(call):
         user_id = call.context.user_id
@@ -51,14 +51,15 @@ async def async_setup_entry(hass, entry):
     from homeassistant.helpers.event import async_track_time_interval
     from homeassistant.helpers.storage import Store
     from .ha_backend import admin, build_backend
+    from .verified_store import VerifiedStore
     if len(hass.config_entries.async_entries(DOMAIN)) != 1:
         return False
     settings = parse_settings(dict(entry.data) | dict(entry.options))
     session = async_get_clientsession(hass)
     github = GitHub(AiohttpTransport(session), settings.token or None)
     # Global keys retain the history even if the integration is removed/re-added.
-    journal = StoreJournal(Store(hass, 1, DOMAIN + ".journal", private=True, atomic_writes=True))
-    consent = Store(hass, 1, DOMAIN + ".consent", private=True, atomic_writes=True)
+    journal = StoreJournal(VerifiedStore(hass, Store(hass, 1, DOMAIN + ".journal", private=True, atomic_writes=True)))
+    consent = VerifiedStore(hass, Store(hass, 1, DOMAIN + ".consent", private=True, atomic_writes=True))
 
     async def check_admin(user_id):
         return await admin(hass, user_id)
@@ -72,6 +73,7 @@ async def async_setup_entry(hass, entry):
 
     runtime = Runtime(settings, github, journal, consent, factory, check_admin, changed, entry_id=entry.entry_id)
     await runtime.load()
+    await journal.load()
     entry.runtime_data = runtime
 
     async def update_listener(hass, entry):
@@ -97,5 +99,6 @@ async def async_unload_entry(hass, entry):
 
 async def async_remove_entry(hass, entry):
     from homeassistant.helpers.storage import Store
+    from .verified_store import VerifiedStore
     # Retain the journal, revoke consent. Never touch any store repositories.
-    await Store(hass, 1, DOMAIN + ".consent", private=True, atomic_writes=True).async_save({})
+    await VerifiedStore(hass, Store(hass, 1, DOMAIN + ".consent", private=True, atomic_writes=True)).async_save({})

@@ -11,3 +11,7 @@ The native binding resolves the loaded Marketplace first, never falling back on 
 Diagnostics include scan state, discovered, eligible, registered, existing, review, skipped, deferred, last scan, backend and authorization. Counts describe the most recent scan, not cumulative registrations. No initial automatic scan during HA startup. Scheduled and manual runs serialize; unload cancels active work and preserves write-ahead holds.
 
 Remaining: curated JSON subscriptions, expanded version coverage, packaging, branding assets for HA, HA-specific offline compatibility validation, and stable-release live testing. The HA integration modules are syntax-checked; the runtime and settings are tested with fakes. A successful CI run is not proof of actual HA config flow or entity behavior. 
+
+## Source compatibility and persistence
+
+Core 2026.11.0 config flow uses probatio; older Core uses voluptuous. The schema adapter selects the appropriate validator. The dedicated journal and consent stores are read back from disk after native Store writes, because Core can log write failures without raising them. Corrupt or invalid own-store envelopes stop synchronization. Read-only inspection is limited to this integration's own storage, never the native Marketplace or HACS storage. Runtime testing remains deferred.
