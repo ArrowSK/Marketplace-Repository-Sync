@@ -26,3 +26,5 @@ Version 1.1.1: four languages and capability-based forward compatibility; no per
 Pin immutable publisher IDs at authorization; revalidate before registration. Changes in account or catalogue ownership require explicit reauthorization. Release gate includes a pinned Bandit static scan; do not suppress findings without documented justification.
 
 Privileged options-flow actions must derive the active administrator from the authenticated current HTTP request, never from form input or an assumed administrator. Management actions must not update entry options or trigger a reload. Preserve all four locale files.
+
+Version 1.1.3: keep public classification cache bounded and compact, prune obsolete entries on complete scans and preserve progress on interrupted scans. Preview reuse is never write authorization; native writes require current identity, current tree digest, native category validation and a single-use short-lived identity proof. Persist rate-limit deadline; repeated manual actions must not extend it. Keep repository review results named and actionable in Configure; never bypass safety holds.

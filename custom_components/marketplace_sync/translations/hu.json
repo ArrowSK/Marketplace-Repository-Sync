@@ -30,7 +30,8 @@
           "authorize": "Automatikus regisztráció engedélyezése",
           "sync": "Szinkronizálás most",
           "revoke": "Regisztráció engedélyének visszavonása",
-          "advanced": "Speciális beállítások"
+          "advanced": "Speciális beállítások",
+          "repository_results": "Tárolóeredmények és felülvizsgálat"
         }
       },
       "subscriptions": {
@@ -80,6 +81,13 @@
           "github_token": "Opcionális, nyilvános olvasási jogosultságú GitHub-token",
           "clear_token": "Mentett GitHub-token törlése"
         }
+      },
+      "repository_results": {
+        "title": "Tárolóeredmények és felülvizsgálat",
+        "description": "{page}/{pages}. oldal. Pillanatkép: {freshness}. Válasszon oldalt a további eredményekhez. A hivatkozások a GitHubot nyitják meg. A felülvizsgálandó tárolók nem regisztrálódnak automatikusan; javítsa a jelzett problémát, majd szinkronizáljon újra.\n\n{repositories}",
+        "data": {
+          "page": "Oldal"
+        }
       }
     },
     "error": {
@@ -96,7 +104,9 @@
       "authorized": "Az automatikus regisztráció engedélyezve.",
       "revoked": "Az automatikus regisztráció letiltva.",
       "sync_result": "A szinkronizálás befejeződött. Regisztrált: {registered}. Már jelen van: {existing}. Felülvizsgálat: {review}. Halasztva: {deferred}.",
-      "action_failed": "A művelet blokkolva: {reason}. Ellenőrizze a diagnosztikát."
+      "action_failed": "A művelet blokkolva: {reason}. Ellenőrizze a diagnosztikát.",
+      "no_results": "Még nincs eredmény. Először futtasson előnézetet vagy szinkronizálást.",
+      "rate_limited": "A GitHub API-kvóta elfogyott. Újrapróbálkozás: {retry}. Meglévő engedéllyel automatikus a folytatás; egyébként a visszaállítás után engedélyezze újra."
     }
   },
   "entity": {

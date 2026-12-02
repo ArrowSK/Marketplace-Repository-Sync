@@ -30,7 +30,8 @@
           "authorize": "Authorize automatic registration",
           "sync": "Synchronize now",
           "revoke": "Revoke registration authorization",
-          "advanced": "Advanced settings"
+          "advanced": "Advanced settings",
+          "repository_results": "Repository results and review"
         }
       },
       "subscriptions": {
@@ -80,6 +81,13 @@
           "github_token": "Optional public-read GitHub token",
           "clear_token": "Clear saved GitHub token"
         }
+      },
+      "repository_results": {
+        "title": "Repository results and review",
+        "description": "Page {page} of {pages}. Snapshot: {freshness}. Select a page to see more. Repository links open GitHub. Review items are not registered automatically; resolve the stated issue, then synchronize again.\n\n{repositories}",
+        "data": {
+          "page": "Page"
+        }
       }
     },
     "error": {
@@ -96,7 +104,9 @@
       "authorized": "Automatic registration is authorized.",
       "revoked": "Automatic registration is disabled.",
       "sync_result": "Synchronization finished. Registered: {registered}. Already present: {existing}. Review: {review}. Deferred: {deferred}.",
-      "action_failed": "Action blocked: {reason}. Check diagnostics."
+      "action_failed": "Action blocked: {reason}. Check diagnostics.",
+      "no_results": "No results yet. Run a preview or synchronization first.",
+      "rate_limited": "GitHub quota exhausted. Retry after {retry}. If already authorized, synchronization will resume automatically; otherwise authorize again after the reset."
     }
   },
   "entity": {

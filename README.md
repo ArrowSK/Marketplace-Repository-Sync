@@ -18,7 +18,7 @@
   </p>
 </div>
 
-> **Pre-release software.** Version 1.1.2 includes security hardening, four languages and forward-compatible backend detection. Runtime compatibility remains pending. Do not install from main or use a published release without controlled validation.
+> **Pre-release software.** Version 1.1.3 includes security hardening, four languages and forward-compatible backend detection. Runtime compatibility remains pending. Do not install from main or use a published release without controlled validation.
 
 ## Why this project?
 
@@ -60,7 +60,7 @@ Minimum Core 2026.8.0; native Marketplace from 2026.11.0, legacy HACS from 2.0.5
 
 ## Manage from Home Assistant
 
-Open **Settings → Devices & services → Marketplace Repository Sync → Configure**. Choose **Authorize and synchronize now** to confirm registration and run the first synchronization. Separate actions authorize, synchronize or revoke registration, and Subscription settings edits the sources and scan interval; Advanced settings manages optional filters and credentials. Use comma-separated accounts or catalogue URLs. The interval is a numeric field (1–168 hours), not a slider. The configuration UI uses the authenticated administrator; no YAML is required. Existing Developer Tools actions remain supported.
+Open **Settings → Devices & services → Marketplace Repository Sync → Configure**. Choose **Authorize and synchronize now** to confirm registration and run the first synchronization. Repository results and review shows named repositories, actual registration outcomes, review reasons and GitHub links. Separate actions authorize, synchronize or revoke registration, and Subscription settings edits the sources and scan interval; Advanced settings manages optional filters and credentials. Use comma-separated accounts or catalogue URLs. The interval is a numeric field (1–168 hours), not a slider. The configuration UI uses the authenticated administrator; no YAML is required. Existing Developer Tools actions remain supported.
 
 ## Safety by design
 
@@ -97,3 +97,7 @@ The standalone registration probe is a development tool. Live Home Assistant tes
 6. Security, packaging, stable release and authorized runtime validation.
 
 Independent community project; not affiliated with or endorsed by Home Assistant or HACS.
+
+### GitHub quota handling
+
+A token is optional. Public repository classification uses a bounded compact cache, refreshed when push metadata changes and always checked against a current repository tree before native writes. If GitHub limits requests, the integration stores the reset deadline, preserves completed discovery work and resumes authorized synchronization after the deadline. No raw HTTP responses or credentials are stored in the classification cache. Very large or frequently changing accounts can still need several quota windows; a public-read token remains optional.

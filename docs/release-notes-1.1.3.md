@@ -1,0 +1,3 @@
+# GitHub quota and repository review
+
+Incremental, bounded classification caching and persistent reset-aware retry reduce GitHub calls without removing the current identity and tree verification before registration. Configure now includes a paginated repository-results screen, showing real outcomes, review reasons and GitHub links. Repository-specific refusals no longer halt unrelated registrations. No changes to existing configuration or native installations. Runtime validation pending.

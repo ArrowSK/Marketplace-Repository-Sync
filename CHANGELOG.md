@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.3 — quota efficiency and repository review
+
+- Bounded persistent classification cache, incremental discovery, current-tree verification before writes and one fresh identity check per candidate.
+- Persistent GitHub backoff with automatic retry after reset; no repeated quota requests during backoff.
+- Repository results and review in Configure, showing named eligible, registered, existing, deferred and review outcomes with links and reasons.
+- Candidate-specific validation refusals do not stop unrelated repositories. Global safety failures still halt the batch.
+
 ## 1.1.2 — native inventory compatibility and configuration UI
 
 - Compact setup and options forms: single-line comma-separated lists, explicit numeric hours selector and separate advanced settings; existing saved configuration is preserved.
