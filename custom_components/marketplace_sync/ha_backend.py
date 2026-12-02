@@ -1,0 +1,130 @@
+"""Home Assistant bindings for the version-scoped registration adapters."""
+from pathlib import Path
+import time
+
+from homeassistant import components
+from homeassistant.const import __version__ as HA_VERSION
+from homeassistant.loader import async_get_custom_components, async_get_integration
+from homeassistant.core import CoreState
+
+from .backends import NativeBackend, MARKETPLACE_TESTED_CONTRACT, HACS_TESTED_CONTRACT
+from .discovery import GitHub, classify
+from .registration import Blocked, valid_name
+from .settings import authorized
+
+
+def select_manager(hass):
+    entries = hass.config_entries.async_entries("marketplace")
+    if entries or "marketplace" in hass.config.components:
+        loaded = hass.config_entries.async_loaded_entries("marketplace")
+        if len(loaded) != 1:
+            raise Blocked("marketplace_not_ready")
+        return "marketplace", loaded[0].runtime_data
+    # Core versions with built-in Marketplace must not silently fall back.
+    if tuple(int(x) for x in HA_VERSION.split(".")[:2]) >= (2026, 11):
+        raise Blocked("marketplace_not_ready")
+    manager = hass.data.get("hacs")
+    if manager is None or len(hass.config_entries.async_loaded_entries("hacs")) != 1:
+        raise Blocked("hacs_not_ready")
+    return "hacs", manager
+
+
+async def admin(hass, user_id):
+    user = await hass.auth.async_get_user(user_id)
+    return bool(user and user.is_active and user.is_admin and not user.system_generated)
+
+
+def local_domains(core_dir, custom_dir):
+    result = set()
+    for base in (core_dir, custom_dir):
+        if not base.exists():
+            if base == core_dir:
+                raise Blocked("core_inventory_unavailable")
+            continue
+        for child in base.iterdir():
+            if child.is_dir() and (child / "manifest.json").is_file():
+                result.add(child.name)
+    return result
+
+
+async def safety_names(kind, manager, session):
+    # Independent client: never consume or reset native client's ETag state.
+    if kind == "marketplace":
+        from homeassistant.components.marketplace.data_client import CatalogClient
+        client = CatalogClient(session, "Marketplace-Repository-Sync", manager.endpoints)
+        removed = await client.async_get_removed()
+        critical = await client.async_get_critical()
+    else:
+        from custom_components.hacs.data_client import HacsDataClient
+        client = HacsDataClient(session, "Marketplace-Repository-Sync")
+        removed = await client.get_data("removed", validate=True)
+        critical = await client.get_data("critical", validate=True)
+    names = set()
+    for rows in (removed, critical):
+        if not isinstance(rows, list):
+            raise Blocked("invalid_safety_feed")
+        for row in rows:
+            if not isinstance(row, dict) or not valid_name(row.get("repository")):
+                raise Blocked("invalid_safety_feed")
+            names.add(row["repository"])
+    return names
+
+
+async def build_backend(hass, session, github, runtime, user_id, candidates, settings):
+    if hass.state != CoreState.running:
+        raise Blocked("home_assistant_not_ready")
+    kind, manager = select_manager(hass)
+    version = HA_VERSION if kind == "marketplace" else str((await async_get_integration(hass, "hacs")).version)
+    if version != (MARKETPLACE_TESTED_CONTRACT if kind == "marketplace" else HACS_TESTED_CONTRACT):
+        raise Blocked("unsupported_backend_version")
+    if not await admin(hass, user_id):
+        raise Blocked("admin_required")
+    if kind == "marketplace" and (not manager.warning_accepted(user_id) or not manager.github_connected):
+        raise Blocked("marketplace_authorization_required")
+    names = await safety_names(kind, manager, session)
+    fetched = time.monotonic()
+    approved = frozenset(candidates)
+
+    def resolve():
+        if hass.state != CoreState.running:
+            return None
+        selected_kind, selected = select_manager(hass)
+        return selected if selected_kind == kind and selected is manager else None
+
+    async def domains():
+        result = await hass.async_add_executor_job(
+            local_domains, Path(components.__file__).parent, Path(hass.config.path("custom_components")))
+        result.update(await async_get_custom_components(hass))
+        result.update(e.domain for e in hass.config_entries.async_entries())
+        result.update(c.split(".")[0] for c in hass.config.components)
+        return result
+
+    async def critical():
+        if time.monotonic() - fetched > 600:
+            raise Blocked("safety_feed_expired")
+        return names
+
+    async def consent(principal, candidate):
+        return (not runtime.closed and candidate in approved and runtime.armed
+                and authorized(runtime.record, settings)
+                and runtime.record["user_id"] == principal)
+
+    async def identity(candidate):
+        # Uncached public metadata and manifests; compare the complete candidate.
+        fresh = GitHub(github.transport, settings.token or None, cache_entries=0)
+        row = await fresh.get("/repos/" + candidate.full_name)
+        if not isinstance(row, dict) or row.get("id") != candidate.repository_id:
+            return False
+        for source in settings.subscriptions:
+            if candidate.full_name.split("/")[0].casefold() == source.owner.casefold():
+                current = await classify(fresh, row, source)
+                if current == candidate:
+                    return True
+        return False
+
+    async def check_admin(principal):
+        return await admin(hass, principal)
+
+    return NativeBackend(kind=kind, version=version, manager=resolve, admin=check_admin,
+                         user_id=user_id, consent=consent, domains=domains,
+                         critical=critical, identity=identity)

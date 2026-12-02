@@ -1,0 +1,8 @@
+authorize:
+  fields:
+    confirm:
+      required: true
+      selector:
+        boolean:
+revoke:
+sync:

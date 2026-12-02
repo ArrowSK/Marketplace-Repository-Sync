@@ -1,0 +1,110 @@
+"""Native Home Assistant lifecycle for Marketplace Repository Sync."""
+from datetime import timedelta
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.service import async_register_admin_service
+from homeassistant.helpers.storage import Store
+import voluptuous as vol
+
+from .const import DOMAIN, PLATFORMS
+from .discovery import GitHub, AiohttpTransport
+from .ha_backend import admin, build_backend
+from .journal import StoreJournal
+from .registration import Blocked
+from .runtime import Runtime
+from .settings import parse_settings
+
+
+async def async_setup(hass, config):
+    """Register admin-only actions, including explicit user-context enforcement."""
+    async def handle(call):
+        user_id = call.context.user_id
+        if not user_id or call.context.parent_id or not await admin(hass, user_id):
+            raise HomeAssistantError("A direct administrator action is required.")
+        entries = hass.config_entries.async_loaded_entries(DOMAIN)
+        if len(entries) != 1:
+            raise HomeAssistantError("Configure Marketplace Repository Sync first.")
+        runtime = entries[0].runtime_data
+        try:
+            if call.service == "authorize":
+                if call.data.get("confirm") is not True:
+                    raise Blocked("explicit_confirmation_required")
+                await runtime.authorize(user_id)
+            elif call.service == "revoke":
+                await runtime.revoke(user_id)
+            elif call.service == "sync":
+                status = await runtime.run(write=True, user_id=user_id)
+                if status.state != "complete":
+                    raise Blocked(status.error or status.state)
+        except Blocked as exc:
+            raise HomeAssistantError(str(exc)) from exc
+
+    for service in ("authorize", "revoke", "sync"):
+        schema = vol.Schema({vol.Required("confirm"): bool}) if service == "authorize" else vol.Schema({})
+        async_register_admin_service(hass, DOMAIN, service, handle, schema=schema)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry):
+    if len(hass.config_entries.async_entries(DOMAIN)) != 1:
+        return False
+    settings = parse_settings(dict(entry.data) | dict(entry.options))
+    session = async_get_clientsession(hass)
+    github = GitHub(AiohttpTransport(session), settings.token or None)
+    # Global keys retain the history even if the integration is removed/re-added.
+    journal = StoreJournal(Store(hass, 1, DOMAIN + ".journal", private=True, atomic_writes=True))
+    consent = Store(hass, 1, DOMAIN + ".consent", private=True, atomic_writes=True)
+
+    async def check_admin(user_id):
+        return await admin(hass, user_id)
+
+    async def factory(user_id, candidates, settings):
+        return await build_backend(hass, session, github, runtime, user_id, candidates, settings)
+
+    @callback
+    def changed():
+        async_dispatcher_send(hass, DOMAIN + "_" + entry.entry_id)
+
+    runtime = Runtime(settings, github, journal, consent, factory, check_admin, changed)
+    await runtime.load()
+    entry.runtime_data = runtime
+    # Authorization is scoped to the current config entry as well as settings.
+    if isinstance(runtime.record, dict) and runtime.record.get("entry_id") != entry.entry_id:
+        await runtime.revoke()
+    original_authorize = runtime.authorize
+
+    async def scoped_authorize(user_id):
+        await original_authorize(user_id)
+        runtime.record = dict(runtime.record, entry_id=entry.entry_id)
+        await consent.async_save(runtime.record)
+
+    runtime.authorize = scoped_authorize
+
+    async def update_listener(hass, entry):
+        # Every options change invalidates authorization, including token changes.
+        await runtime.revoke()
+        await hass.config_entries.async_reload(entry.entry_id)
+
+    async def scheduled(_now):
+        await runtime.run(write=runtime.armed)
+
+    entry.async_on_unload(entry.add_update_listener(update_listener))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(async_track_time_interval(hass, scheduled,
+                                                   timedelta(hours=settings.interval_hours)))
+    # First scan is deliberately manual or scheduled, not during HA startup.
+    return True
+
+
+async def async_unload_entry(hass, entry):
+    await entry.runtime_data.close()
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass, entry):
+    # Retain the journal, revoke consent. Never touch any store repositories.
+    await Store(hass, 1, DOMAIN + ".consent", private=True, atomic_writes=True).async_save({})
