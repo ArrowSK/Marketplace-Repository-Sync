@@ -18,7 +18,7 @@
   </p>
 </div>
 
-> **Pre-release software.** Version 1.0.0 is prepared for the controlled release gate. Runtime compatibility remains pending. Do not install from main or use a published release without controlled validation.
+> **Pre-release software.** Version 1.1.0 adds four languages and forward-compatible backend detection. Runtime compatibility remains pending. Do not install from main or use a published release without controlled validation.
 
 ## Why this project?
 
@@ -56,7 +56,7 @@ Subscribe to public JSON files on raw.githubusercontent.com as well as GitHub ac
 
 ## Compatibility and installation
 
-Native Marketplace on Core 2026.11.0–2026.11.3; legacy HACS 2.0.5 on Core 2026.8.0. These are source-reviewed allowlists, not production runtime test results. Other versions are blocked from registration. See the [controlled installation guide](docs/installation.md), [release gate](docs/checkpoint-6.md), [changelog](CHANGELOG.md) and [security policy](SECURITY.md).
+Minimum Core 2026.8.0; native Marketplace from 2026.11.0, legacy HACS from 2.0.5. No maximum version or per-release allowlist. Runtime capability checks fail closed on incompatible native APIs. Compatible upgrades do not require reauthorization; store replacement or changed settings do. English, Hungarian, Russian and Ukrainian follow Home Assistant's UI language. Diagnostic codes remain stable for troubleshooting. See the [controlled installation guide](docs/installation.md), [release gate](docs/checkpoint-6.md), [changelog](CHANGELOG.md) and [security policy](SECURITY.md).
 
 ## Safety by design
 
@@ -73,6 +73,7 @@ Discovery is read-only and provisional; a candidate is not a guarantee of native
 - [Checkpoint 5: curated catalogue subscriptions](docs/checkpoint-5.md)
 - [Persistent discovery cache design](docs/discovery-cache.md)
 - [Checkpoint 6: release engineering](docs/checkpoint-6.md)
+- [Forward compatibility and translations](docs/forward-compatibility.md)
 - [Agent and contributor instructions](AGENTS.md)
 
 ```bash

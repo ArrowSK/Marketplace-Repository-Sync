@@ -1,4 +1,4 @@
-"""Home Assistant bindings for the version-scoped registration adapters."""
+"""Home Assistant bindings for the capability-checked registration adapters."""
 from pathlib import Path
 import time
 
@@ -7,7 +7,7 @@ from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.loader import async_get_custom_components, async_get_integration
 from homeassistant.core import CoreState
 
-from .backends import NativeBackend, HACS_CORE_VERSIONS, supported_backend
+from .backends import NativeBackend, supported_backend, check_contract
 from .discovery import GitHub
 from .catalogue import current_membership
 from .registration import Blocked, valid_name
@@ -76,13 +76,17 @@ async def build_backend(hass, session, github, runtime, user_id, candidates, set
         raise Blocked("home_assistant_not_ready")
     kind, manager = select_manager(hass)
     version = HA_VERSION if kind == "marketplace" else str((await async_get_integration(hass, "hacs")).version)
-    if not supported_backend(kind, version) or (kind == "hacs" and HA_VERSION not in HACS_CORE_VERSIONS):
-        raise Blocked("unsupported_backend_version")
+    if not supported_backend(kind, version):
+        raise Blocked("backend_below_minimum")
+    check_contract(manager, kind)
     if not await admin(hass, user_id):
         raise Blocked("admin_required")
     if kind == "marketplace" and (not manager.warning_accepted(user_id) or not manager.github_connected):
         raise Blocked("marketplace_authorization_required")
-    names = await safety_names(kind, manager, session)
+    try:
+        names = await safety_names(kind, manager, session)
+    except (ImportError, AttributeError, TypeError) as exc:
+        raise Blocked("backend_incompatible") from exc
     fetched = time.monotonic()
     approved = frozenset(candidates)
 
@@ -125,10 +129,9 @@ async def build_backend(hass, session, github, runtime, user_id, candidates, set
     backend = NativeBackend(kind=kind, version=version, manager=resolve, admin=check_admin,
                             user_id=user_id, consent=consent, domains=domains,
                             critical=critical, identity=identity)
-    # Scope includes the native config entry and Core version. A store replacement
-    # or version change requires a fresh explicit authorization.
+    # Bind consent to store identity and adapter contract, not release numbers.
     entries = hass.config_entries.async_loaded_entries(kind)
     if len(entries) != 1:
         raise Blocked("backend_not_ready")
-    backend.authorization_scope = f"{kind}:{version}:{HA_VERSION}:{entries[0].entry_id}"
+    backend.authorization_scope = f"{kind}:contract-v1:{entries[0].entry_id}"
     return backend

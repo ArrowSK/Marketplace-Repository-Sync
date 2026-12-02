@@ -1,4 +1,4 @@
-"""Version-scoped native manager adapters; dependency-injected for offline tests.
+"""Capability-checked native manager adapters; dependency-injected for offline tests.
 
 The future HA integration must supply authenticated administrator lookup, a
 current manager resolver, a complete domain inventory and a critical-feed
@@ -6,18 +6,61 @@ reader. No additional administrator token or direct storage access is used.
 """
 from __future__ import annotations
 
+import inspect
+import re
+
 from .registration import Blocked, CATEGORIES, Entry, Snapshot, valid_name
 from .discovery import DOMAIN
 
-MARKETPLACE_TESTED_CONTRACT = "2026.11.0"
-HACS_TESTED_CONTRACT = "2.0.5"
-MARKETPLACE_VERSIONS = frozenset({"2026.11.0", "2026.11.1", "2026.11.2", "2026.11.3"})
-HACS_CORE_VERSIONS = frozenset({"2026.8.0"})
-
-
+# Minimum baselines, not upper bounds or release allowlists.
 def supported_backend(kind, version):
-    return (version in MARKETPLACE_VERSIONS if kind == "marketplace"
-            else kind == "hacs" and version == HACS_TESTED_CONTRACT)
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:[a-zA-Z0-9.+-]*)", str(version))
+    if not match:
+        return False
+    baseline = {"marketplace": (2026, 11, 0), "hacs": (2, 0, 5)}.get(kind)
+    return baseline is not None and tuple(map(int, match.groups())) >= baseline
+
+
+def require_method(obj, name, *args, asynchronous=True, explicit=(), **kwargs):
+    method = getattr(obj, name, None)
+    if not callable(method) or (asynchronous and not inspect.iscoroutinefunction(method)):
+        raise Blocked("backend_incompatible")
+    try:
+        signature = inspect.signature(method)
+        signature.bind(*args, **kwargs)
+        if any(p not in signature.parameters for p in explicit):
+            raise TypeError("Required explicit parameter missing")
+    except (TypeError, ValueError) as exc:
+        raise Blocked("backend_incompatible") from exc
+
+
+def check_contract(manager, kind):
+    """Read-only structural preflight; never probe by performing a write."""
+    try:
+        require_method(manager, "async_register_repository", repository_full_name="Owner/Repo",
+                       category="integration", check=True,
+                       explicit=("repository_full_name", "category", "check"))
+        require_method(manager.data, "async_write")
+        if type(manager.status.startup) is not bool or type(manager.system.disabled) is not bool:
+            raise Blocked("backend_incompatible")
+        for value in (manager.common.skip, manager.common.archived_repositories,
+                      manager.common.ignored_repositories, manager.common.categories,
+                      manager.repositories.list_all, manager.repositories.list_removed):
+            if not isinstance(value, (list, tuple, set, frozenset)):
+                raise Blocked("backend_incompatible")
+        if not isinstance(manager.common.renamed_repositories, dict):
+            raise Blocked("backend_incompatible")
+        if kind == "marketplace":
+            require_method(manager, "warning_accepted", "fixture", asynchronous=False)
+            require_method(manager, "async_detect_categories", "Owner/Repo")
+            if type(manager.github_connected) is not bool:
+                raise Blocked("backend_incompatible")
+            if manager.unreachable_feeds is None or manager.unreachable_categories is None:
+                raise Blocked("backend_incompatible")
+        elif not hasattr(manager.configuration, "token") or not hasattr(manager, "githubapi"):
+            raise Blocked("backend_incompatible")
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise Blocked("backend_incompatible") from exc
 
 
 class NativeBackend:
@@ -35,15 +78,18 @@ class NativeBackend:
         self.critical = critical
         self.identity = identity
         self._bound_manager = None
-        self.authorization_scope = f"{kind}:{version}"
+        self.authorization_scope = f"{kind}:contract-v1"
 
     async def _checked(self):
         if not supported_backend(self.kind, self.version):
-            raise Blocked("unsupported_backend_version")
+            raise Blocked("backend_below_minimum")
         if not self.user_id or await self.admin(self.user_id) is not True:
             raise Blocked("admin_required")
         m = self.manager()
-        if m is None or str(m.stage) != "running" or m.status.startup is not False:
+        if m is None:
+            raise Blocked("backend_not_ready")
+        check_contract(m, self.kind)
+        if str(getattr(m, "stage", "")) != "running" or m.status.startup is not False:
             raise Blocked("backend_not_ready")
         if self._bound_manager is not None and m is not self._bound_manager:
             raise Blocked("backend_changed")

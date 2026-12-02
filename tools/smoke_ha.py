@@ -25,7 +25,7 @@ from custom_components.marketplace_sync.runtime import Status
 
 class ContractSmoke(unittest.TestCase):
     def test_api_imports_and_signatures(self):
-        self.assertIn(__version__, {"2026.8.0", "2026.11.0", "2026.11.1", "2026.11.2", "2026.11.3"})
+        self.assertGreaterEqual(tuple(map(int, __version__.split(".")[:2])), (2026, 8))
         self.assertIn("atomic_writes", inspect.signature(Store).parameters)
         self.assertIn("supports_response", inspect.signature(async_register_admin_service).parameters)
         self.assertIn("options", inspect.signature(config_entries.ConfigFlow.async_create_entry).parameters)
@@ -35,7 +35,7 @@ class ContractSmoke(unittest.TestCase):
         self.assertTrue(callable(diagnostics.async_get_config_entry_diagnostics))
 
     def test_native_marketplace_source_contract(self):
-        if not __version__.startswith("2026.11."):
+        if tuple(map(int, __version__.split(".")[:2])) < (2026, 11):
             self.skipTest("Marketplace is not the selected native store on legacy Core")
         root = Path(homeassistant.__file__).parent / "components" / "marketplace"
         source = ast.parse((root / "base.py").read_text())

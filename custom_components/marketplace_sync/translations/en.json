@@ -47,7 +47,21 @@
   "entity": {
     "sensor": {
       "state": {
-        "name": "Scan status"
+        "name": "Scan status",
+        "state": {
+          "idle": "Idle",
+          "scanning": "Scanning",
+          "reconciling": "Reconciling",
+          "preview": "Preview",
+          "complete": "Complete",
+          "review_required": "Review required",
+          "rate_limited": "Rate limited",
+          "blocked": "Blocked",
+          "error": "Error",
+          "cached": "Cached",
+          "cached_stale": "Cached (stale)",
+          "cache_invalid": "Cache invalid"
+        }
       },
       "discovered": {
         "name": "Discovered repositories"
@@ -74,13 +88,28 @@
         "name": "Last scan"
       },
       "backend": {
-        "name": "Store backend"
+        "name": "Store backend",
+        "state": {
+          "none": "None",
+          "marketplace": "Marketplace",
+          "hacs": "HACS"
+        }
       },
       "authorization": {
-        "name": "Registration authorization"
+        "name": "Registration authorization",
+        "state": {
+          "authorized": "Authorized",
+          "preview_only": "Preview only"
+        }
       },
       "cache_state": {
-        "name": "Discovery cache status"
+        "name": "Discovery cache status",
+        "state": {
+          "empty": "Empty",
+          "current": "Current",
+          "stale": "Stale",
+          "invalid": "Invalid"
+        }
       },
       "cache_entries": {
         "name": "Cached repository records"
@@ -117,6 +146,17 @@
     "export_catalogue": {
       "name": "Export discovery catalogue",
       "description": "Return a JSON-compatible catalogue from the latest complete discovery snapshot on disk. No installation or registration."
+    }
+  },
+  "exceptions": {
+    "admin_required": {
+      "message": "A direct administrator action is required."
+    },
+    "not_configured": {
+      "message": "Configure Marketplace Repository Sync first."
+    },
+    "action_blocked": {
+      "message": "Action blocked: {reason}. Check the diagnostic status."
     }
   }
 }

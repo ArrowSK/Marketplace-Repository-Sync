@@ -1,0 +1,7 @@
+# Forward compatibility and localization (1.1.0)
+
+The minimum versions are Core 2026.8.0, Marketplace Core 2026.11.0, HACS 2.0.5. There is no upper bound. New versions are permitted if native method signatures, async methods, safety collections and authorization checks remain compatible. The structural check performs no writes. Missing capability blocks registration; native category detection, identity verification, removed/critical feeds, domain checks and write-ahead holds still apply. No fallback from unready/incompatible Marketplace to HACS. A changed implementation with the same signature can still break compatibility; this is not a guarantee of perpetual support. Native warning acceptance is rechecked on every write. Consent is scoped to backend family, config-entry ID and adapter contract generation, not software version. v1.0 consent requires one-time reauthorization. Future compatible upgrades do not. Preview and cached information remain available.
+
+English (en), Hungarian (hu), Russian (ru), Ukrainian (uk) cover config/options, entities, enumerated sensor states, actions and action error messages. Stable technical error/review codes remain untranslated for diagnostics. Home Assistant selects language automatically. Translation key and placeholder parity is tested offline; no native-speaker review or live UI verification claimed.
+
+CI tests baseline and recent known versions, and a scheduled latest-Core smoke test provides early warning without automatically modifying or publishing the project. Real runtime validation remains deferred.

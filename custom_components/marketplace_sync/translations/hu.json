@@ -1,0 +1,162 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Feliratkozás tárolókra",
+        "description": "Adja meg a GitHub-felhasználóneveket (például ArrowSK) vagy az org:NAME formátumú szervezeteket, soronként egyet. Az integráció automatikusan felderíti a tárolókat és karbantartja a helyi katalógust. A külső JSON-katalógusok opcionálisak. Alapértelmezésben előnézeti mód aktív; a regisztrációt a beállítás után külön engedélyezze.",
+        "data": {
+          "sources": "GitHub-fiókok vagy szervezetek",
+          "topic": "Kötelező GitHub-téma (opcionális)",
+          "exclude": "Kizárt tárolók, soronként egy",
+          "include_forks": "Forkok bevonása",
+          "interval_hours": "Ellenőrzési időköz (óra)",
+          "github_token": "Opcionális, nyilvános olvasási jogosultságú GitHub-token",
+          "clear_token": "Mentett GitHub-token törlése",
+          "catalogues": "Opcionális külső JSON-katalógusok URL-jei"
+        }
+      }
+    },
+    "error": {
+      "invalid_settings": "Ellenőrizze a feliratkozásokat, a katalógusok URL-jeit, a témát, a kizárásokat és az időközt."
+    },
+    "abort": {
+      "already_configured": "A Marketplace Repository Sync már be van állítva."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Feliratkozás tárolókra",
+        "description": "Adja meg a GitHub-felhasználóneveket (például ArrowSK) vagy az org:NAME formátumú szervezeteket, soronként egyet. Az integráció automatikusan felderíti a tárolókat és karbantartja a helyi katalógust. A külső JSON-katalógusok opcionálisak. A módosítások visszavonják az automatikus regisztráció engedélyét. A token megtartásához hagyja üresen a mezőt.",
+        "data": {
+          "sources": "GitHub-fiókok vagy szervezetek",
+          "topic": "Kötelező GitHub-téma (opcionális)",
+          "exclude": "Kizárt tárolók, soronként egy",
+          "include_forks": "Forkok bevonása",
+          "interval_hours": "Ellenőrzési időköz (óra)",
+          "github_token": "Opcionális, nyilvános olvasási jogosultságú GitHub-token",
+          "clear_token": "Mentett GitHub-token törlése",
+          "catalogues": "Opcionális külső JSON-katalógusok URL-jei"
+        }
+      }
+    },
+    "error": {
+      "invalid_settings": "Ellenőrizze a feliratkozásokat, a katalógusok URL-jeit, a témát, a kizárásokat és az időközt."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "state": {
+        "name": "Ellenőrzés állapota",
+        "state": {
+          "idle": "Tétlen",
+          "scanning": "Felderítés",
+          "reconciling": "Egyeztetés",
+          "preview": "Előnézet",
+          "complete": "Befejezve",
+          "review_required": "Felülvizsgálat szükséges",
+          "rate_limited": "API-korlát elérve",
+          "blocked": "Blokkolva",
+          "error": "Hiba",
+          "cached": "Gyorsítótárazva",
+          "cached_stale": "Gyorsítótárazva (elavult)",
+          "cache_invalid": "Érvénytelen gyorsítótár"
+        }
+      },
+      "discovered": {
+        "name": "Felderített tárolók"
+      },
+      "eligible": {
+        "name": "Alkalmas tárolók"
+      },
+      "registered": {
+        "name": "Újonnan regisztrált tárolók"
+      },
+      "existing": {
+        "name": "Már regisztrált tárolók"
+      },
+      "review": {
+        "name": "Felülvizsgálat szükséges"
+      },
+      "skipped": {
+        "name": "Kihagyott tárolók"
+      },
+      "deferred": {
+        "name": "Halasztott tárolók"
+      },
+      "last_scan": {
+        "name": "Utolsó ellenőrzés"
+      },
+      "backend": {
+        "name": "Tárolókezelő",
+        "state": {
+          "none": "Nincs",
+          "marketplace": "Marketplace",
+          "hacs": "HACS"
+        }
+      },
+      "authorization": {
+        "name": "Regisztráció engedélyezése",
+        "state": {
+          "authorized": "Engedélyezve",
+          "preview_only": "Csak előnézet"
+        }
+      },
+      "cache_state": {
+        "name": "Felderítési gyorsítótár állapota",
+        "state": {
+          "empty": "Üres",
+          "current": "Aktuális",
+          "stale": "Elavult",
+          "invalid": "Érvénytelen"
+        }
+      },
+      "cache_entries": {
+        "name": "Gyorsítótárazott tárolórekordok"
+      },
+      "cache_bytes": {
+        "name": "Felderítési gyorsítótár mérete"
+      }
+    },
+    "button": {
+      "scan": {
+        "name": "Ellenőrzés most (előnézet)"
+      }
+    }
+  },
+  "services": {
+    "authorize": {
+      "name": "Automatikus regisztráció engedélyezése",
+      "description": "Engedélyezi a jelenlegi feliratkozásokat az aktív rendszergazda nevében. Nem telepít semmit.",
+      "fields": {
+        "confirm": {
+          "name": "Megerősítés",
+          "description": "Az alkalmas tárolók regisztrációjának kifejezett engedélyezése."
+        }
+      }
+    },
+    "revoke": {
+      "name": "Regisztráció engedélyének visszavonása",
+      "description": "Letiltja az automatikus regisztrációt a tárolók eltávolítása nélkül."
+    },
+    "sync": {
+      "name": "Szinkronizálás most",
+      "description": "Regisztrálja az alkalmas tárolókat a meglévő rendszergazdai engedéllyel."
+    },
+    "export_catalogue": {
+      "name": "Felderítési katalógus exportálása",
+      "description": "JSON-kompatibilis katalógust ad vissza a lemezen tárolt legutóbbi teljes felderítésből. Nem telepít és nem regisztrál semmit."
+    }
+  },
+  "exceptions": {
+    "admin_required": {
+      "message": "Közvetlen rendszergazdai művelet szükséges."
+    },
+    "not_configured": {
+      "message": "Először állítsa be a Marketplace Repository Sync integrációt."
+    },
+    "action_blocked": {
+      "message": "A művelet blokkolva: {reason}. Ellenőrizze a diagnosztikai állapotot."
+    }
+  }
+}

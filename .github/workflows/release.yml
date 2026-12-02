@@ -3,12 +3,12 @@ on:
   push:
     branches:
       - main
-      - release/v1.0.0
+      - release/v1.1.0
   pull_request:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish verified 1.0.0 from main or release/v1.0.0
+        description: Publish verified 1.1.0 from main or release/v1.1.0
         required: true
         default: false
         type: boolean
@@ -68,17 +68,17 @@ jobs:
         with:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends librsvg2-bin
-      - run: python tools/package_release.py dist 1.0.0
+      - run: python tools/package_release.py dist 1.1.0
       - run: cd dist && sha256sum --check marketplace_sync.zip.sha256
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: marketplace-sync-1.0.0
+          name: marketplace-sync-1.1.0
           path: dist/
           if-no-files-found: error
           retention-days: 14
 
   publish:
-    if: github.repository == 'ArrowSK/Marketplace-Repository-Sync' && ((github.event_name == 'push' && github.ref == 'refs/heads/release/v1.0.0') || (github.event_name == 'workflow_dispatch' && inputs.publish && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/v1.0.0')))
+    if: github.repository == 'ArrowSK/Marketplace-Repository-Sync' && ((github.event_name == 'push' && github.ref == 'refs/heads/release/v1.1.0') || (github.event_name == 'workflow_dispatch' && inputs.publish && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/v1.1.0')))
     needs: [offline, ha-api, package]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -90,7 +90,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: marketplace-sync-1.0.0
+          name: marketplace-sync-1.1.0
           path: dist
       - run: cd dist && sha256sum --check marketplace_sync.zip.sha256
       - name: Publish only after all release gates pass
@@ -105,11 +105,11 @@ jobs:
             echo "Release branch changed during validation; refusing stale publication"
             exit 1
           fi
-          if gh release view v1.0.0 >/dev/null 2>&1; then
-            echo "v1.0.0 already exists; refusing to overwrite"
+          if gh release view v1.1.0 >/dev/null 2>&1; then
+            echo "v1.1.0 already exists; refusing to overwrite"
             exit 1
           fi
-          gh release create v1.0.0 dist/marketplace_sync.zip dist/marketplace_sync.zip.sha256 \
+          gh release create v1.1.0 dist/marketplace_sync.zip dist/marketplace_sync.zip.sha256 \
             --target "$RELEASE_COMMIT" \
-            --title "Marketplace Repository Sync 1.0.0" \
-            --notes-file docs/release-notes-1.0.0.md
+            --title "Marketplace Repository Sync 1.1.0" \
+            --notes-file docs/release-notes-1.1.0.md

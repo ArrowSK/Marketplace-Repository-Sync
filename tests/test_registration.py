@@ -181,7 +181,8 @@ class Manager:
     async def async_detect_categories(self, name):
         return self.detected
 
-    async def async_register_repository(self, **kwargs):
+    async def async_register_repository(self, repository_full_name, category, *, check=True):
+        kwargs = dict(repository_full_name=repository_full_name, category=category, check=check)
         self.writes.append(kwargs)
         self.repositories.list_all.append(NS(data=NS(
             id="1", full_name=kwargs["repository_full_name"], category="integration",
@@ -221,7 +222,7 @@ class BackendTests(unittest.IsolatedAsyncioTestCase):
             return False
         with self.assertRaisesRegex(Blocked, "admin_required"):
             await backend(m, admin=no).snapshot()
-        with self.assertRaisesRegex(Blocked, "unsupported_backend_version"):
+        with self.assertRaisesRegex(Blocked, "backend_below_minimum"):
             await backend(m, version="future").snapshot()
 
     async def test_skip_not_cleared(self):
@@ -303,13 +304,31 @@ class JournalTests(unittest.IsolatedAsyncioTestCase):
 if __name__ == "__main__":
     unittest.main()
 
-class VersionGateTests(unittest.TestCase):
-    def test_explicit_patch_allowlist(self):
-        from custom_components.marketplace_sync.backends import supported_backend
-        for version in ("2026.11.0", "2026.11.1", "2026.11.2", "2026.11.3"):
-            self.assertTrue(supported_backend("marketplace", version))
-        for version in ("2026.11.4", "2026.12.0", "2026.11.0b1"):
-            self.assertFalse(supported_backend("marketplace", version))
-        self.assertTrue(supported_backend("hacs", "2.0.5"))
-        self.assertFalse(supported_backend("hacs", "2.0.6"))
-        self.assertFalse(supported_backend("unknown", "2.0.5"))
+
+class CapabilityTests(unittest.IsolatedAsyncioTestCase):
+    async def test_future_versions_work_without_allowlist(self):
+        for kind, version in (("marketplace","2027.5.8"), ("hacs","3.4.0")):
+            m = Manager()
+            report = await Reconciler(backend(m,kind=kind,version=version),MemoryJournal()).run([candidate()],register=True)
+            self.assertEqual(report.outcomes[0].status,"registered")
+    async def test_changed_signature_blocks_before_write(self):
+        m = Manager()
+        async def changed(repository_full_name, category):
+            raise AssertionError("must not call")
+        m.async_register_repository = changed
+        with self.assertRaisesRegex(Blocked,"backend_incompatible"):
+            await backend(m,version="2028.1.0").snapshot()
+        self.assertFalse(m.writes)
+    async def test_missing_safety_field_blocks(self):
+        m = Manager()
+        del m.common.skip
+        with self.assertRaisesRegex(Blocked,"backend_incompatible"):
+            await backend(m,version="2028.1.0").snapshot()
+    async def test_scope_independent_of_version(self):
+        self.assertEqual(backend(Manager(),version="2026.11.0").authorization_scope,
+                         backend(Manager(),version="2028.1.0").authorization_scope)
+    async def test_warning_still_required_on_future_version(self):
+        m = Manager()
+        m.accepted = False
+        with self.assertRaisesRegex(Blocked,"warning_not_accepted"):
+            await backend(m,version="2028.1.0").snapshot()

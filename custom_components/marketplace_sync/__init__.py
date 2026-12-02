@@ -20,10 +20,10 @@ async def async_setup(hass, config):
     async def handle(call):
         user_id = call.context.user_id
         if not user_id or call.context.parent_id or not await admin(hass, user_id):
-            raise HomeAssistantError("A direct administrator action is required.")
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="admin_required")
         entries = hass.config_entries.async_loaded_entries(DOMAIN)
         if len(entries) != 1:
-            raise HomeAssistantError("Configure Marketplace Repository Sync first.")
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="not_configured")
         runtime = entries[0].runtime_data
         try:
             if call.service == "authorize":
@@ -39,7 +39,8 @@ async def async_setup(hass, config):
                 if status.state != "complete":
                     raise Blocked(status.error or status.state)
         except Blocked as exc:
-            raise HomeAssistantError(str(exc)) from exc
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="action_blocked",
+                                     translation_placeholders={"reason": str(exc)}) from exc
 
     for service in ("authorize", "revoke", "sync", "export_catalogue"):
         schema = vol.Schema({vol.Required("confirm"): bool}) if service == "authorize" else vol.Schema({})

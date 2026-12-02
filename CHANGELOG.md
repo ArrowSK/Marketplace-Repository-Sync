@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- English, Hungarian, Russian and Ukrainian UI translations, including diagnostic state labels and action messages.
+- Minimum versions plus runtime capability checks replace exact version allowlists.
+- Compatible Core/HACS upgrades retain authorization; store identity and native warning checks remain mandatory.
+- Future-version and broken-contract regression tests.
+
 ## 1.0.0 — release candidate prepared; runtime validation pending
 
 - Public GitHub user, organization and optional JSON catalogue subscriptions.
