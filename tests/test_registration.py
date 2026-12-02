@@ -1,0 +1,251 @@
+import asyncio
+import unittest
+from dataclasses import replace
+from types import SimpleNamespace as NS
+
+from custom_components.marketplace_sync.discovery import Candidate
+from custom_components.marketplace_sync.registration import (
+    Blocked, Entry, MemoryJournal, Reconciler, Snapshot, plan,
+)
+from custom_components.marketplace_sync.backends import NativeBackend
+
+
+def candidate(i=1, name="Owner/One", domain="one"):
+    return Candidate(i, name, "candidate", "native_validation_required", "integration", domain)
+
+
+def state(entries=(), blocked=(), domains=()):
+    return Snapshot(tuple(entries), frozenset(blocked), frozenset(domains), frozenset({"integration"}))
+
+
+class Fake:
+    def __init__(self):
+        self.entries = []
+        self.writes = []
+        self.persisted = 0
+        self.false_success = False
+        self.error = False
+        self.blocked = ()
+        self.domains = ()
+
+    async def snapshot(self):
+        return state(self.entries, self.blocked, self.domains)
+
+    async def validate(self, c):
+        if self.error:
+            raise Blocked("native_category_mismatch")
+
+    async def register(self, c):
+        self.writes.append(c.repository_id)
+        if not self.false_success:
+            self.entries.append(Entry(c.repository_id, c.full_name, c.category, c.domain, False))
+
+    async def persist(self):
+        self.persisted += 1
+
+
+class ReconcileTests(unittest.IsolatedAsyncioTestCase):
+    async def test_preview_no_writes(self):
+        f, j = Fake(), MemoryJournal()
+        r = await Reconciler(f, j).run([candidate()])
+        self.assertEqual(r.outcomes[0].status, "ready")
+        self.assertEqual(f.writes, [])
+        self.assertEqual(j.values, {})
+
+    async def test_register_then_duplicate(self):
+        f, j = Fake(), MemoryJournal()
+        r = Reconciler(f, j)
+        self.assertEqual((await r.run([candidate()], register=True)).outcomes[0].status, "registered")
+        self.assertEqual((await r.run([candidate()], register=True)).outcomes[0].status, "existing")
+        self.assertEqual(f.writes, [1])
+        self.assertEqual(f.persisted, 1)
+        self.assertEqual(j.values, {1: "registered"})
+
+    async def test_removed_after_success_not_readded(self):
+        f, j = Fake(), MemoryJournal()
+        r = Reconciler(f, j)
+        await r.run([candidate()], register=True)
+        f.entries.clear()
+        report = await r.run([candidate()], register=True)
+        self.assertEqual(report.outcomes[0].reason, "previously_registered_now_missing")
+        self.assertEqual(f.writes, [1])
+
+    async def test_uncertain_halts_and_blocks_retry(self):
+        f, j = Fake(), MemoryJournal()
+        f.false_success = True
+        r = Reconciler(f, j)
+        report = await r.run([candidate(), candidate(2, "Owner/Two", "two")], register=True)
+        self.assertTrue(report.halted)
+        self.assertEqual([x.status for x in report.outcomes], ["review", "deferred"])
+        self.assertEqual(j.values, {1: "pending"})
+        await r.run([candidate()], register=True)
+        self.assertEqual(f.writes, [1])
+
+    async def test_persistence_failure(self):
+        class Broken(Fake):
+            async def persist(self):
+                raise OSError()
+        f, j = Broken(), MemoryJournal()
+        r = Reconciler(f, j)
+        self.assertTrue((await r.run([candidate()], register=True)).halted)
+        self.assertEqual(j.values, {1: "pending"})
+        self.assertEqual((await r.run([candidate()], register=True)).outcomes[0].reason,
+                         "previous_write_uncertain")
+
+    async def test_journal_failure_prevents_write(self):
+        class Broken(MemoryJournal):
+            async def save(self, values):
+                raise OSError()
+        f = Fake()
+        report = await Reconciler(f, Broken()).run([candidate()], register=True)
+        self.assertTrue(report.halted)
+        self.assertEqual(f.writes, [])
+
+    async def test_validation_failure_halts(self):
+        f = Fake()
+        f.error = True
+        report = await Reconciler(f, MemoryJournal()).run([candidate()], register=True)
+        self.assertTrue(report.halted)
+        self.assertEqual(f.writes, [])
+
+    async def test_write_limit(self):
+        f = Fake()
+        r = Reconciler(f, MemoryJournal(), max_writes=1)
+        report = await r.run([candidate(), candidate(2, "Owner/Two", "two")], register=True)
+        self.assertEqual([x.status for x in report.outcomes], ["registered", "deferred"])
+
+    async def test_concurrent_runs(self):
+        f = Fake()
+        r = Reconciler(f, MemoryJournal())
+        await asyncio.gather(r.run([candidate()], register=True), r.run([candidate()], register=True))
+        self.assertEqual(f.writes, [1])
+
+    def test_conflicts_and_rename(self):
+        c = candidate()
+        self.assertEqual(plan([c], state([Entry(1, "Owner/Old", "integration", "one", True)]), {})[0].reason,
+                         "renamed_repository_id")
+        self.assertEqual(plan([c], state([Entry(2, "owner/one", "integration", "one", True)]), {})[0].reason,
+                         "catalogue_identity_conflict")
+        self.assertEqual(plan([c, candidate(2, "Owner/Two")], state(), {})[0].reason, "domain_conflict")
+        self.assertEqual(plan([c], state(domains=["one"]), {})[0].reason, "domain_conflict")
+        self.assertEqual(plan([c], state(blocked=["OWNER/ONE"]), {})[0].reason, "native_blocked_repository")
+        self.assertEqual(len(plan([c, c], state(), {})), 1)
+        self.assertEqual(plan([c, replace(c, domain="different")], state(), {})[0].reason,
+                         "subscription_identity_conflict")
+
+
+async def yes(*args):
+    return True
+
+
+async def empty(*args):
+    return set()
+
+
+class Manager:
+    def __init__(self):
+        self.stage = "running"
+        self.status = NS(startup=False)
+        self.system = NS(disabled=False)
+        self.github_connected = True
+        self.githubapi = object()
+        self.configuration = NS(token="test-only")
+        self.unreachable_feeds = set()
+        self.unreachable_categories = set()
+        self.common = NS(skip=set(), archived_repositories=set(), ignored_repositories=set(),
+                         renamed_repositories={}, categories={"integration"})
+        self.repositories = NS(list_all=[], list_removed=[])
+        self.accepted = True
+        self.detected = ["integration"]
+        self.writes = []
+        self.saves = 0
+        self.data = NS(async_write=self.save)
+
+    def warning_accepted(self, user_id):
+        return self.accepted
+
+    async def async_detect_categories(self, name):
+        return self.detected
+
+    async def async_register_repository(self, **kwargs):
+        self.writes.append(kwargs)
+        self.repositories.list_all.append(NS(data=NS(
+            id="1", full_name=kwargs["repository_full_name"], category="integration",
+            domain="one", installed=False)))
+
+    async def save(self):
+        self.saves += 1
+
+
+def backend(m, **overrides):
+    args = dict(kind="marketplace", version="2026.11.0", manager=lambda: m,
+                admin=yes, user_id="admin", consent=yes, domains=empty, critical=empty, identity=yes)
+    return NativeBackend(**(args | overrides))
+
+
+class BackendTests(unittest.IsolatedAsyncioTestCase):
+    async def test_marketplace_native_write(self):
+        m = Manager()
+        r = await Reconciler(backend(m), MemoryJournal()).run([candidate()], register=True)
+        self.assertEqual(r.outcomes[0].status, "registered")
+        self.assertEqual(m.writes, [{"repository_full_name":"Owner/One", "category":"integration", "check":True}])
+        self.assertEqual(m.saves, 1)
+
+    async def test_hacs_native_write(self):
+        m = Manager()
+        b = backend(m, kind="hacs", version="2.0.5")
+        r = await Reconciler(b, MemoryJournal()).run([candidate()], register=True)
+        self.assertEqual(r.outcomes[0].status, "registered")
+        self.assertEqual(m.saves, 1)
+
+    async def test_warning_admin_version(self):
+        m = Manager()
+        m.accepted = False
+        with self.assertRaisesRegex(Blocked, "warning_not_accepted"):
+            await backend(m).snapshot()
+        async def no(*args):
+            return False
+        with self.assertRaisesRegex(Blocked, "admin_required"):
+            await backend(m, admin=no).snapshot()
+        with self.assertRaisesRegex(Blocked, "unsupported_backend_version"):
+            await backend(m, version="future").snapshot()
+
+    async def test_skip_not_cleared(self):
+        m = Manager()
+        m.common.skip.add("owner/one")
+        r = await Reconciler(backend(m), MemoryJournal()).run([candidate()], register=True)
+        self.assertEqual(r.outcomes[0].status, "skipped")
+        self.assertEqual(m.common.skip, {"owner/one"})
+        self.assertFalse(m.writes)
+
+    async def test_critical_and_removed(self):
+        m = Manager()
+        m.repositories.list_removed = [NS(repository="owner/one")]
+        r = await Reconciler(backend(m), MemoryJournal()).run([candidate()], register=True)
+        self.assertEqual(r.outcomes[0].status, "skipped")
+        m.repositories.list_removed.clear()
+        async def critical():
+            return {"owner/one"}
+        r = await Reconciler(backend(m, critical=critical), MemoryJournal()).run([candidate()], register=True)
+        self.assertEqual(r.outcomes[0].status, "skipped")
+        self.assertFalse(m.writes)
+
+    async def test_native_mismatch(self):
+        m = Manager()
+        m.detected = ["integration", "plugin"]
+        r = await Reconciler(backend(m), MemoryJournal()).run([candidate()], register=True)
+        self.assertTrue(r.halted)
+        self.assertFalse(m.writes)
+
+    async def test_consent_identity(self):
+        async def no(*args):
+            return False
+        for field in ("consent", "identity"):
+            m = Manager()
+            r = await Reconciler(backend(m, **{field:no}), MemoryJournal()).run([candidate()], register=True)
+            self.assertTrue(r.halted)
+            self.assertFalse(m.writes)
+
+
+if __name__ == "__main__":
+    unittest.main()
