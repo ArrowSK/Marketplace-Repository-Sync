@@ -1,6 +1,5 @@
 """Native configuration wizard. Authorization is a separate admin action."""
 from uuid import uuid4
-import re
 
 from homeassistant import config_entries
 from homeassistant.core import callback
@@ -134,6 +133,7 @@ class OptionsFlow(config_entries.OptionsFlow):
         from .review import render_rows
         details={"repositories":render_rows(rows[(page-1)*8:page*8]),"page":str(page),
                  "pages":str(pages),"freshness":"current" if fresh else "stale"}
+        # An informational page has no persisted settings or write actions.
         return self.async_show_form(step_id="repository_results",description_placeholders=details,
             data_schema=vol.Schema({vol.Required("page",default=page):
                 selector.NumberSelector(selector.NumberSelectorConfig(min=1,max=pages,step=1,

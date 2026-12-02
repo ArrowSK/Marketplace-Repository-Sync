@@ -106,7 +106,7 @@ class RequestCacheTests(unittest.IsolatedAsyncioTestCase):
     async def test_review_results_survive_restart(self):
         from dataclasses import replace
         store=Store()
-        review=replace(C,repository_id=2,full_name="ArrowSK/Review",status="review",reason="missing_hacs_manifest")
+        review=replace(C,repository_id=2,full_name="ArrowSK/Review",status="review",reason="missing_hacs_manifest",domain=None,category=None)
         async def discover(*args):return (C,review)
         runtime,m,consent=make_runtime(discover=discover,discovery_store=store)
         await runtime.authorize("admin")
@@ -118,3 +118,15 @@ class RequestCacheTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([x["status"] for x in rows],["review","registered"])
         self.assertIn("https://github.com/ArrowSK/Review",render_rows(rows))
         with self.assertRaises(Blocked): await new.repository_results("not-admin")
+
+    async def test_unrelated_candidate_continues_after_review(self):
+        from test_registration import Fake
+        class Mixed(Fake):
+            async def validate(self,c):
+                if c.repository_id==1:
+                    raise Blocked("native_category_mismatch")
+        m=Mixed()
+        result=await Reconciler(m,MemoryJournal()).run([candidate(),candidate(2,"Owner/Two","two")],register=True)
+        self.assertFalse(result.halted)
+        self.assertEqual([o.status for o in result.outcomes],["review","registered"])
+        self.assertEqual(m.writes,[2])

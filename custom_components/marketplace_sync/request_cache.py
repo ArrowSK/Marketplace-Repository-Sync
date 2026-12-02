@@ -59,7 +59,7 @@ class RequestCache:
                 result = row.get("result")
                 if not self.valid_result(result):
                     continue
-                self.rows[key] = {"pushed":row.get("pushed"),"tree":row["tree"],
+                self.rows[key] = {"pushed":row.get("pushed") if isinstance(row.get("pushed"),str) and len(row["pushed"])<=64 else None,"tree":row["tree"],
                                   "stamp":row["stamp"],"result":result}
             if data.get("authenticated") is self.authenticated:
                 self.pending = data.get("pending") is True
@@ -78,6 +78,8 @@ class RequestCache:
             return False
         if result["status"]=="skipped":
             return result["reason"] in ("no_hacs_manifest","app_repository") and result["category"] is None and result["domain"] is None
+        if result["status"] not in ("candidate","review") or (result["status"]=="candidate")!=(result["reason"]=="native_validation_required"):
+            return False
         try:
             _candidate({"repository_id":1,"full_name":"Fixture/Repo",**result})
             return True

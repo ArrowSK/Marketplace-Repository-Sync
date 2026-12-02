@@ -40,6 +40,13 @@ class UIActionSmoke(unittest.IsolatedAsyncioTestCase):
             user.is_admin = False
             self.assertIsNone(await config_flow.options_admin(None, req, "fixture"))
             self.assertIsNone(await config_flow.options_admin(None, None, "fixture"))
+    async def test_ui_rate_limit_explains_retry(self):
+        from types import SimpleNamespace
+        runtime=SimpleNamespace(authorize=AsyncMock(),run=AsyncMock(return_value=Status(state="rate_limited",error="github_rate_limit")),request_cache=SimpleNamespace(retry_at=2000000000))
+        reason, details=await config_flow.run_ui_action(runtime,"sync","fixture")
+        self.assertEqual(reason,"rate_limited")
+        self.assertIn("UTC",details["retry"])
+
     async def test_ui_combined_action_uses_same_runtime(self):
         runtime = SimpleNamespace(authorize=AsyncMock(), revoke=AsyncMock(), run=AsyncMock(return_value=Status(state="complete", registered=2)))
         reason, details = await config_flow.run_ui_action(runtime, "authorize_and_sync", "fixture")

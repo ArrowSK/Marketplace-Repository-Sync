@@ -115,11 +115,12 @@ class ReconcileTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(report.halted)
         self.assertEqual(f.writes, [])
 
-    async def test_validation_failure_halts(self):
+    async def test_candidate_validation_failure_does_not_halt(self):
         f = Fake()
         f.error = True
         report = await Reconciler(f, MemoryJournal()).run([candidate()], register=True)
-        self.assertTrue(report.halted)
+        self.assertFalse(report.halted)
+        self.assertEqual(report.outcomes[0].reason,"native_category_mismatch")
         self.assertEqual(f.writes, [])
 
     async def test_write_limit(self):
