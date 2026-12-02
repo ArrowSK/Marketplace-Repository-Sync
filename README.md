@@ -43,8 +43,13 @@ flowchart LR
 | Automatic scheduled registration | Implemented; runtime validation pending |
 | HA configuration, diagnostics and manual sync | Implemented; runtime validation pending |
 | JSON catalogue subscriptions and export | Implemented; runtime validation pending |
+| Persistent automatically generated discovery catalogue | Implemented; runtime validation pending |
 
-## Curated catalogues
+## Subscribe to a GitHub account — no catalogue required
+
+Enter a GitHub username such as `ArrowSK` (or `org:NAME` for an organization). Repository Sync scans public repositories, classifies compatible projects and builds its own internal catalogue. The latest complete discovery snapshot is stored in Home Assistant's private, atomic Store, replacing the previous snapshot on each successful scan. Removed or excluded discoveries disappear from the cache; native store entries are not removed. The cache survives restart, has a fixed 2 MiB payload limit and contains only compact candidate metadata, not source code or credentials. Failed discovery leaves the previous snapshot marked stale; it is never used for registration. Temporary HTTP response caches are cleared after each scan.
+
+## Optional curated catalogues
 
 Subscribe to public JSON files on raw.githubusercontent.com as well as GitHub accounts. A catalogue can contain repositories from many developers. See the [example](examples/catalogue.json), [schema](docs/catalogue.schema.json) and [catalogue guide](docs/checkpoint-5.md). Global topic, fork and exclusion filters apply to all sources. Automatic registration remains opt-in; catalogue changes do not install or remove anything.
 
@@ -61,6 +66,7 @@ Discovery is read-only and provisional; a candidate is not a guarantee of native
 - [Checkpoint 3: safe registration and reconciliation](docs/checkpoint-3.md)
 - [Checkpoint 4: native Home Assistant integration](docs/checkpoint-4.md)
 - [Checkpoint 5: curated catalogue subscriptions](docs/checkpoint-5.md)
+- [Persistent discovery cache design](docs/discovery-cache.md)
 - [Agent and contributor instructions](AGENTS.md)
 
 ```bash

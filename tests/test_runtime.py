@@ -36,7 +36,7 @@ class Backend:
         pass
 
 
-def make_runtime(settings=None, store=None, discover=None, entry_id="test"):
+def make_runtime(settings=None, store=None, discover=None, entry_id="test", discovery_store=None):
     backend = Backend()
     if store is None:
         store = Store()
@@ -48,7 +48,8 @@ def make_runtime(settings=None, store=None, discover=None, entry_id="test"):
         return (C,)
     runtime = Runtime(settings or parse_settings({"sources":"ArrowSK"}), None,
                       MemoryJournal(), store, factory, admin, lambda: None,
-                      discover or default_discover, entry_id=entry_id)
+                      discover or default_discover, entry_id=entry_id,
+                      discovery_store=discovery_store if discovery_store is not None else Store())
     return runtime, backend, store
 
 

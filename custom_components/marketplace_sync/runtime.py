@@ -1,10 +1,11 @@
 """Offline-testable orchestration, one serialized runtime for all subscriptions."""
 import asyncio
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
 from .discovery import DiscoveryError, RateLimited, scan
+from .discovery_cache import DiscoveryCache
 from .catalogue import CatalogueClient, scan_catalogues, export_catalogue
 from .registration import Blocked, CATEGORIES, Reconciler, Snapshot, plan
 from .settings import authorized
@@ -24,11 +25,14 @@ class Status:
     backend: str = "none"
     error: str | None = None
     review_reasons: tuple[tuple[str, int], ...] = ()
+    cache_state: str = "empty"
+    cache_entries: int = 0
+    cache_bytes: int = 0
 
 
 class Runtime:
     def __init__(self, settings, client, journal, consent_store, backend_factory, admin,
-                 changed, discover=scan, *, entry_id, registered=None, catalogue_loader=None, catalogue_scan=scan_catalogues):
+                 changed, discover=scan, *, entry_id, discovery_store, registered=None, catalogue_loader=None, catalogue_scan=scan_catalogues):
         self.entry_id = entry_id
         self.settings = settings
         self.client = client
@@ -41,7 +45,7 @@ class Runtime:
         self.discover = discover
         self.catalogue_loader = catalogue_loader or (CatalogueClient(client.transport) if settings.catalogues and client is not None else None)
         self.catalogue_scan = catalogue_scan
-        self._export_candidates = None
+        self.cache = DiscoveryCache(discovery_store, entry_id, settings.fingerprint)
         self.lock = asyncio.Lock()
         self.status = Status()
         self.closed = False
@@ -59,6 +63,18 @@ class Runtime:
 
     async def load(self):
         self.record = await self.consent_store.async_load()
+        try:
+            cached = await self.cache.load()
+        except Blocked:
+            self.status = Status(state="cache_invalid", cache_state="invalid")
+            return
+        if cached is not None:
+            self.status = Status(state="cached" if cached.fresh else "cached_stale",
+                                 discovered=cached.discovered, eligible=cached.eligible,
+                                 review=cached.review, skipped=cached.skipped,
+                                 last_scan=cached.refreshed_at,
+                                 cache_state="current" if cached.fresh else "stale",
+                                 cache_entries=len(cached.candidates), cache_bytes=cached.size)
 
     async def authorize(self, user_id):
         async with self.lock:
@@ -91,14 +107,22 @@ class Runtime:
             try:
                 if user_id is not None and await self.admin(user_id) is not True:
                     raise Blocked("admin_required")
-                self._export_candidates = None
-                self.publish(Status(state="scanning", last_scan=self.status.last_scan))
+                await self.cache.begin()
+                self.publish(Status(state="scanning", last_scan=self.status.last_scan,
+                                    cache_state="stale" if self.status.last_scan else "empty",
+                                    cache_entries=self.status.cache_entries,
+                                    cache_bytes=self.status.cache_bytes))
                 candidates = []
                 for source in self.settings.subscriptions:
                     candidates.extend(await self.discover(self.client, source))
                 if self.settings.catalogues:
                     candidates.extend(await self.catalogue_scan(self.client, self.catalogue_loader, self.settings))
                 # A failed subscription raises before any registration.
+                # Atomically replace the complete discovery snapshot before native writes.
+                cached = await self.cache.replace(candidates)
+                self.publish(Status(state="reconciling", discovered=cached.discovered,
+                                    last_scan=cached.refreshed_at, cache_state="current",
+                                    cache_entries=len(cached.candidates), cache_bytes=cached.size))
                 principal = self.record.get("user_id") if self.armed else None
                 if write and (not principal or await self.admin(principal) is not True):
                     raise Blocked("registration_not_authorized")
@@ -121,22 +145,27 @@ class Runtime:
                     counts = Counter(o.status for o in preview)
                     state = "preview"
                     reasons = Counter(o.reason for o in preview if o.status == "review")
-                self._export_candidates = tuple(candidates)
                 self.publish(Status(state=state, discovered=len({c.repository_id for c in candidates}),
                                     eligible=counts["ready"], registered=counts["registered"],
                                     existing=counts["existing"], review=counts["review"],
                                     skipped=counts["skipped"], deferred=counts["deferred"],
-                                    last_scan=datetime.now(timezone.utc), backend=backend_name,
-                                    review_reasons=tuple(sorted(reasons.items()))))
+                                    last_scan=cached.refreshed_at, backend=backend_name,
+                                    review_reasons=tuple(sorted(reasons.items())),
+                                    cache_state="current", cache_entries=len(cached.candidates),
+                                    cache_bytes=cached.size))
             except RateLimited:
-                self.publish(Status(state="rate_limited", error="github_rate_limit",
-                                    last_scan=self.status.last_scan))
+                self.publish(replace(self.status, state="rate_limited", error="github_rate_limit"))
             except Blocked as exc:
-                self.publish(Status(state="blocked", error=str(exc), last_scan=self.status.last_scan))
+                self.publish(replace(self.status, state="blocked", error=str(exc)))
             except Exception:
                 # Do not expose HTTP bodies, tokens, user IDs or arbitrary exception text.
-                self.publish(Status(state="error", error="scan_failed", last_scan=self.status.last_scan))
+                self.publish(replace(self.status, state="error", error="scan_failed"))
             finally:
+                # Request caches are transient, not the persistent discovery catalogue.
+                if self.client is not None:
+                    self.client.clear_cache()
+                if self.catalogue_loader is not None:
+                    self.catalogue_loader.clear_cache()
                 self._active = None
             return self.status
 
@@ -144,10 +173,11 @@ class Runtime:
         async with self.lock:
             if self.closed or not user_id or await self.admin(user_id) is not True:
                 raise Blocked("admin_required")
-            if self._export_candidates is None:
+            cached = await self.cache.load()
+            if cached is None or not cached.fresh:
                 raise Blocked("successful_scan_required")
             try:
-                return export_catalogue(self._export_candidates)
+                return export_catalogue(cached.candidates)
             except DiscoveryError as exc:
                 raise Blocked(str(exc)) from exc
 

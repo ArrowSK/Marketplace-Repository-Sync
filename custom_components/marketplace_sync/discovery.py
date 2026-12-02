@@ -74,6 +74,11 @@ class GitHub:
         self._cache: OrderedDict[str, tuple[str, bytes]] = OrderedDict()
         self._cache_bytes = 0
 
+    def clear_cache(self):
+        """Release temporary response bodies after a scan."""
+        self._cache.clear()
+        self._cache_bytes = 0
+
     async def get(self, path: str) -> Any:
         if not path.startswith("/") or path.startswith("//") or "\\" in path:
             raise ValueError("Expected relative GitHub API path")

@@ -84,6 +84,9 @@ class CatalogueClient:
         self.transport = transport
         self.cache = {}
 
+    def clear_cache(self):
+        self.cache.clear()
+
     async def get(self, url):
         catalogue_url(url)
         headers = {"Accept": "application/json", "User-Agent": "Marketplace-Repository-Sync"}

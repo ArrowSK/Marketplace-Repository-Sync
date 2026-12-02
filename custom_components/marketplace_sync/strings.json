@@ -3,16 +3,16 @@
     "step": {
       "user": {
         "title": "Repository subscriptions",
-        "description": "Add one user:NAME or org:NAME per line. Preview is enabled by default; authorize registration separately after setup. You may use GitHub accounts, public raw GitHub JSON catalogues, or both. Filters apply to all sources.",
+        "description": "Enter GitHub usernames (e.g. ArrowSK) or org:NAME, one per line. The integration discovers repositories and maintains its own local catalogue automatically. External JSON catalogues are optional. Preview is enabled by default; authorize registration separately after setup.",
         "data": {
-          "sources": "GitHub subscriptions",
+          "sources": "GitHub accounts or organizations",
           "topic": "Required GitHub topic (optional)",
           "exclude": "Excluded repositories, one per line",
           "include_forks": "Include forks",
           "interval_hours": "Scan interval (hours)",
           "github_token": "Optional public-read GitHub token",
           "clear_token": "Clear saved GitHub token",
-          "catalogues": "Public GitHub raw JSON catalogue URLs (one per line)"
+          "catalogues": "Optional external JSON catalogue URLs"
         }
       }
     },
@@ -27,16 +27,16 @@
     "step": {
       "init": {
         "title": "Repository subscriptions",
-        "description": "Changes disable automatic registration until an administrator authorizes it again. Leave token blank to retain it. You may use GitHub accounts, public raw GitHub JSON catalogues, or both. Filters apply to all sources.",
+        "description": "Enter GitHub usernames (e.g. ArrowSK) or org:NAME, one per line. The integration discovers repositories and maintains its own local catalogue automatically. External JSON catalogues are optional. Changes revoke automatic registration. Leave token blank to retain it.",
         "data": {
-          "sources": "GitHub subscriptions",
+          "sources": "GitHub accounts or organizations",
           "topic": "Required GitHub topic (optional)",
           "exclude": "Excluded repositories, one per line",
           "include_forks": "Include forks",
           "interval_hours": "Scan interval (hours)",
           "github_token": "Optional public-read GitHub token",
           "clear_token": "Clear saved GitHub token",
-          "catalogues": "Public GitHub raw JSON catalogue URLs (one per line)"
+          "catalogues": "Optional external JSON catalogue URLs"
         }
       }
     },
@@ -78,6 +78,15 @@
       },
       "authorization": {
         "name": "Registration authorization"
+      },
+      "cache_state": {
+        "name": "Discovery cache status"
+      },
+      "cache_entries": {
+        "name": "Cached repositories"
+      },
+      "cache_bytes": {
+        "name": "Discovery cache size"
       }
     },
     "button": {
@@ -107,7 +116,7 @@
     },
     "export_catalogue": {
       "name": "Export discovery catalogue",
-      "description": "Return a JSON-compatible catalogue of structurally eligible repositories from the latest successful scan. No installation or registration."
+      "description": "Return a JSON-compatible catalogue from the latest complete discovery snapshot on disk. No installation or registration."
     }
   }
 }

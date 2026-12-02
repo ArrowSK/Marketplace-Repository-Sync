@@ -64,6 +64,7 @@ async def async_setup_entry(hass, entry):
     # Global keys retain the history even if the integration is removed/re-added.
     journal = StoreJournal(VerifiedStore(hass, Store(hass, 1, DOMAIN + ".journal", private=True, atomic_writes=True)))
     consent = VerifiedStore(hass, Store(hass, 1, DOMAIN + ".consent", private=True, atomic_writes=True))
+    discovery_store = VerifiedStore(hass, Store(hass, 1, DOMAIN + ".discovery", private=True, atomic_writes=True))
 
     async def check_admin(user_id):
         return await admin(hass, user_id)
@@ -84,7 +85,7 @@ async def async_setup_entry(hass, entry):
                             "count": len(names), "backend": backend})
 
     runtime = Runtime(settings, github, journal, consent, factory, check_admin, changed,
-                      entry_id=entry.entry_id, registered=registered)
+                      entry_id=entry.entry_id, discovery_store=discovery_store, registered=registered)
     await runtime.load()
     await journal.load()
     entry.runtime_data = runtime
@@ -114,5 +115,7 @@ async def async_unload_entry(hass, entry):
 async def async_remove_entry(hass, entry):
     from homeassistant.helpers.storage import Store
     from .verified_store import VerifiedStore
-    # Retain the journal, revoke consent. Never touch any store repositories.
+    # Retain the journal, revoke consent and clear the disposable discovery cache.
+    # Never touch any native-store repositories.
+    await VerifiedStore(hass, Store(hass, 1, DOMAIN + ".discovery", private=True, atomic_writes=True)).async_save({})
     await VerifiedStore(hass, Store(hass, 1, DOMAIN + ".consent", private=True, atomic_writes=True)).async_save({})

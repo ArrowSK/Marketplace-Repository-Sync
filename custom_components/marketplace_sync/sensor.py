@@ -5,7 +5,8 @@ from homeassistant.const import EntityCategory
 from .entity import SyncEntity
 
 KEYS = ("state", "discovered", "eligible", "registered", "existing", "review",
-        "skipped", "deferred", "last_scan", "backend", "authorization")
+        "skipped", "deferred", "last_scan", "backend", "authorization",
+        "cache_state", "cache_entries", "cache_bytes")
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -18,6 +19,8 @@ class SyncSensor(SyncEntity, SensorEntity):
     def __init__(self, entry, key):
         super().__init__(entry, key)
         self.key = key
+        if key == "cache_bytes":
+            self._attr_native_unit_of_measurement = "B"
         if key == "last_scan":
             self._attr_device_class = SensorDeviceClass.TIMESTAMP
 
