@@ -2,6 +2,7 @@
 
 ## 1.1.2 — native inventory compatibility and configuration UI
 
+- Compact setup and options forms: single-line comma-separated lists, explicit numeric hours selector and separate advanced settings; existing saved configuration is preserved.
 - Configure menu offers authorize and synchronize, authorization, synchronization and revocation without YAML; authenticated request principal is checked and all four languages are supported.
 
 - Accept hyphenated domains already present in native Marketplace/HACS inventory, matching Marketplace's documented validator.

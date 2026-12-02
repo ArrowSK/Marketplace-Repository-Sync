@@ -3,16 +3,12 @@
     "step": {
       "user": {
         "title": "Repository subscriptions",
-        "description": "Enter GitHub usernames (e.g. ArrowSK) or org:NAME, one per line. The integration discovers repositories and maintains its own local catalogue automatically. External JSON catalogues are optional. Preview is enabled by default; authorize registration separately after setup.",
+        "description": "Enter GitHub usernames (e.g. ArrowSK) or org:NAME, separated by commas. External JSON catalogue URLs are optional. Advanced filters and credentials can be configured later. Preview is enabled by default.",
         "data": {
-          "sources": "GitHub accounts or organizations",
-          "topic": "Required GitHub topic (optional)",
-          "exclude": "Excluded repositories, one per line",
-          "include_forks": "Include forks",
+          "sources": "GitHub accounts or organizations (comma-separated)",
+          "catalogues": "Optional catalogue URLs (comma-separated)",
           "interval_hours": "Scan interval (hours)",
-          "github_token": "Optional public-read GitHub token",
-          "clear_token": "Clear saved GitHub token",
-          "catalogues": "Optional external JSON catalogue URLs"
+          "include_forks": "Include forks"
         }
       }
     },
@@ -33,21 +29,18 @@
           "authorize_and_sync": "Authorize and synchronize now",
           "authorize": "Authorize automatic registration",
           "sync": "Synchronize now",
-          "revoke": "Revoke registration authorization"
+          "revoke": "Revoke registration authorization",
+          "advanced": "Advanced settings"
         }
       },
       "subscriptions": {
         "title": "Repository subscriptions",
-        "description": "Enter GitHub usernames (e.g. ArrowSK) or org:NAME, one per line. The integration discovers repositories and maintains its own local catalogue automatically. External JSON catalogues are optional. Changes revoke automatic registration. Leave token blank to retain it.",
+        "description": "Separate multiple accounts or catalogue URLs with commas. Changes revoke automatic registration.",
         "data": {
-          "sources": "GitHub accounts or organizations",
-          "topic": "Required GitHub topic (optional)",
-          "exclude": "Excluded repositories, one per line",
-          "include_forks": "Include forks",
+          "sources": "GitHub accounts or organizations (comma-separated)",
+          "catalogues": "Optional catalogue URLs (comma-separated)",
           "interval_hours": "Scan interval (hours)",
-          "github_token": "Optional public-read GitHub token",
-          "clear_token": "Clear saved GitHub token",
-          "catalogues": "Optional external JSON catalogue URLs"
+          "include_forks": "Include forks"
         }
       },
       "authorize_and_sync": {
@@ -76,6 +69,16 @@
         "description": "Disable automatic registration without removing repositories.",
         "data": {
           "confirm": "Confirm"
+        }
+      },
+      "advanced": {
+        "title": "Advanced settings",
+        "description": "Optional filters and GitHub credentials. Leave the token blank to retain it. Separate excluded repositories with commas.",
+        "data": {
+          "topic": "Required GitHub topic (optional)",
+          "exclude": "Excluded repositories (comma-separated)",
+          "github_token": "Optional public-read GitHub token",
+          "clear_token": "Clear saved GitHub token"
         }
       }
     },

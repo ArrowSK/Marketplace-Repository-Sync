@@ -95,6 +95,24 @@ class ContractSmoke(unittest.TestCase):
         cleared = config_flow.normalized({**values, "clear_token": True}, {"github_token": "fixture-token"})
         self.assertEqual(cleared["github_token"], "")
 
+    def test_compact_forms_preserve_settings(self):
+        basic = config_flow.schema({"sources":"Owner\norg:Example","interval_hours":6},"basic")
+        values = basic({"sources":"Owner, org:Example","interval_hours":12,"include_forks":False})
+        previous = {"github_token":"fixture-token","topic":"home-assistant","exclude":"Owner/Old"}
+        normalized = config_flow.normalized(values,previous)
+        self.assertEqual(normalized["sources"],"Owner\norg:Example")
+        self.assertEqual(normalized["interval_hours"],12)
+        self.assertIs(type(normalized["interval_hours"]),int)
+        self.assertEqual(normalized["github_token"],"fixture-token")
+        self.assertEqual(normalized["topic"],"home-assistant")
+        self.assertEqual(config_flow.hours_selector().config["mode"],"box")
+        updated = config_flow.normalized({"exclude":"Owner/One, Owner/Two","clear_token":False},normalized)
+        self.assertEqual(updated["exclude"],"Owner/One\nOwner/Two")
+        self.assertEqual(updated["sources"],normalized["sources"])
+        self.assertEqual(updated["interval_hours"],12)
+        with self.assertRaises(ValueError):
+            config_flow.normalized({"interval_hours":1.5},normalized)
+
     def test_entities_construct_without_live_hass(self):
         entry = SimpleNamespace(entry_id="fixture", runtime_data=SimpleNamespace(
             status=Status(cache_entries=3), armed=False))

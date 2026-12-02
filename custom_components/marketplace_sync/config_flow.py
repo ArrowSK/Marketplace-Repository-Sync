@@ -13,28 +13,53 @@ from .const import DEFAULTS, DOMAIN, NAME
 from .settings import parse_settings
 
 
-def schema(data):
+LIST_FIELDS = ("sources", "catalogues", "exclude")
+
+
+def display_list(value):
+    return ", ".join(part.strip() for part in value.splitlines() if part.strip())
+
+
+def hours_selector():
+    return selector.NumberSelector(selector.NumberSelectorConfig(
+        min=1, max=168, step=1, mode=selector.NumberSelectorMode.BOX,
+        unit_of_measurement="h"))
+
+
+def schema(data, section="all"):
     values = DEFAULTS | dict(data)
-    # Do not echo a saved GitHub token back into a form.
-    return vol.Schema({
-        vol.Optional("sources", default=values["sources"]): selector.TextSelector(
-            selector.TextSelectorConfig(multiline=True)),
-        vol.Optional("catalogues", default=values["catalogues"]): selector.TextSelector(
-            selector.TextSelectorConfig(multiline=True)),
-        vol.Optional("topic", default=values["topic"]): str,
-        vol.Optional("exclude", default=values["exclude"]): selector.TextSelector(
-            selector.TextSelectorConfig(multiline=True)),
-        vol.Required("include_forks", default=values["include_forks"]): bool,
-        vol.Required("interval_hours", default=values["interval_hours"]): vol.All(
-            vol.Coerce(int), vol.Range(min=1, max=168)),
-        vol.Optional("github_token", default=""): selector.TextSelector(
-            selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
-        vol.Optional("clear_token", default=False): bool,
-    })
+    # Native compact controls adapt to the HA frontend's dialog dimensions.
+    # Preserve the on-disk newline-delimited format and never echo a token.
+    fields = {}
+    if section in ("basic", "all"):
+        fields.update({
+            vol.Optional("sources", default=display_list(values["sources"])): selector.TextSelector(),
+            vol.Optional("catalogues", default=display_list(values["catalogues"])): selector.TextSelector(),
+            vol.Required("interval_hours", default=values["interval_hours"]): hours_selector(),
+            vol.Required("include_forks", default=values["include_forks"]): selector.BooleanSelector(),
+        })
+    if section in ("advanced", "all"):
+        fields.update({
+            vol.Optional("topic", default=values["topic"]): selector.TextSelector(),
+            vol.Optional("exclude", default=display_list(values["exclude"])): selector.TextSelector(),
+            vol.Optional("github_token", default=""): selector.TextSelector(
+                selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
+            vol.Optional("clear_token", default=False): selector.BooleanSelector(),
+        })
+    return vol.Schema(fields)
 
 
 def normalized(user_input, previous):
-    values = DEFAULTS | dict(user_input)
+    values = DEFAULTS | dict(previous) | dict(user_input)
+    for key in LIST_FIELDS:
+        if key in user_input:
+            if not isinstance(values[key], str):
+                raise ValueError("Invalid list field")
+            values[key] = "\n".join(part.strip() for part in values[key].replace(",", "\n").splitlines() if part.strip())
+    hours = values["interval_hours"]
+    if type(hours) not in (int, float) or not 1 <= hours <= 168 or int(hours) != hours:
+        raise ValueError("Invalid interval")
+    values["interval_hours"] = int(hours)
     clear = values.pop("clear_token", False)
     if not clear and not values["github_token"]:
         values["github_token"] = previous.get("github_token", "")
@@ -57,7 +82,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_create_entry(title=NAME, data={}, options=normalized(user_input, {}))
             except ValueError:
                 errors["base"] = "invalid_settings"
-        return self.async_show_form(step_id="user", data_schema=schema(user_input or {}),
+        return self.async_show_form(step_id="user", data_schema=schema(user_input or {}, "basic"),
                                     errors=errors)
 
     @staticmethod
@@ -69,9 +94,15 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 class OptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
         return self.async_show_menu(step_id="init", menu_options=[
-            "subscriptions", "authorize_and_sync", "authorize", "sync", "revoke"])
+            "subscriptions", "advanced", "authorize_and_sync", "authorize", "sync", "revoke"])
 
     async def async_step_subscriptions(self, user_input=None):
+        return await self._edit_settings("subscriptions", "basic", user_input)
+
+    async def async_step_advanced(self, user_input=None):
+        return await self._edit_settings("advanced", "advanced", user_input)
+
+    async def _edit_settings(self, step, section, user_input):
         previous = dict(self.config_entry.data) | dict(self.config_entry.options)
         errors = {}
         if user_input is not None:
@@ -79,7 +110,7 @@ class OptionsFlow(config_entries.OptionsFlow):
                 return self.async_create_entry(title="", data=normalized(user_input, previous))
             except ValueError:
                 errors["base"] = "invalid_settings"
-        return self.async_show_form(step_id="subscriptions", data_schema=schema(user_input or previous),
+        return self.async_show_form(step_id=step, data_schema=schema(user_input or previous, section),
                                     errors=errors)
 
 

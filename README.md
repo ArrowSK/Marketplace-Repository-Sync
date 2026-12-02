@@ -60,7 +60,7 @@ Minimum Core 2026.8.0; native Marketplace from 2026.11.0, legacy HACS from 2.0.5
 
 ## Manage from Home Assistant
 
-Open **Settings → Devices & services → Marketplace Repository Sync → Configure**. Choose **Authorize and synchronize now** to confirm registration and run the first synchronization. Separate actions authorize, synchronize or revoke registration, and Subscription settings edits the sources. The configuration UI uses the authenticated administrator; no YAML is required. Existing Developer Tools actions remain supported.
+Open **Settings → Devices & services → Marketplace Repository Sync → Configure**. Choose **Authorize and synchronize now** to confirm registration and run the first synchronization. Separate actions authorize, synchronize or revoke registration, and Subscription settings edits the sources and scan interval; Advanced settings manages optional filters and credentials. Use comma-separated accounts or catalogue URLs. The interval is a numeric field (1–168 hours), not a slider. The configuration UI uses the authenticated administrator; no YAML is required. Existing Developer Tools actions remain supported.
 
 ## Safety by design
 

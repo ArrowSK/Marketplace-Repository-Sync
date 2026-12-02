@@ -3,16 +3,12 @@
     "step": {
       "user": {
         "title": "Feliratkozás tárolókra",
-        "description": "Adja meg a GitHub-felhasználóneveket (például ArrowSK) vagy az org:NAME formátumú szervezeteket, soronként egyet. Az integráció automatikusan felderíti a tárolókat és karbantartja a helyi katalógust. A külső JSON-katalógusok opcionálisak. Alapértelmezésben előnézeti mód aktív; a regisztrációt a beállítás után külön engedélyezze.",
+        "description": "Adja meg a GitHub-felhasználóneveket (például ArrowSK) vagy org:NAME formátumú szervezeteket, vesszővel elválasztva. A külső JSON-katalógusok opcionálisak. A szűrők és a hitelesítő adatok később beállíthatók. Alapértelmezésben előnézeti mód aktív.",
         "data": {
-          "sources": "GitHub-fiókok vagy szervezetek",
-          "topic": "Kötelező GitHub-téma (opcionális)",
-          "exclude": "Kizárt tárolók, soronként egy",
-          "include_forks": "Forkok bevonása",
+          "sources": "GitHub-fiókok vagy szervezetek (vesszővel elválasztva)",
+          "catalogues": "Opcionális katalógus-URL-ek (vesszővel elválasztva)",
           "interval_hours": "Ellenőrzési időköz (óra)",
-          "github_token": "Opcionális, nyilvános olvasási jogosultságú GitHub-token",
-          "clear_token": "Mentett GitHub-token törlése",
-          "catalogues": "Opcionális külső JSON-katalógusok URL-jei"
+          "include_forks": "Forkok bevonása"
         }
       }
     },
@@ -33,21 +29,18 @@
           "authorize_and_sync": "Engedélyezés és szinkronizálás most",
           "authorize": "Automatikus regisztráció engedélyezése",
           "sync": "Szinkronizálás most",
-          "revoke": "Regisztráció engedélyének visszavonása"
+          "revoke": "Regisztráció engedélyének visszavonása",
+          "advanced": "Speciális beállítások"
         }
       },
       "subscriptions": {
         "title": "Feliratkozás tárolókra",
-        "description": "Adja meg a GitHub-felhasználóneveket (például ArrowSK) vagy az org:NAME formátumú szervezeteket, soronként egyet. Az integráció automatikusan felderíti a tárolókat és karbantartja a helyi katalógust. A külső JSON-katalógusok opcionálisak. A módosítások visszavonják az automatikus regisztráció engedélyét. A token megtartásához hagyja üresen a mezőt.",
+        "description": "A fiókokat vagy katalógus-URL-eket vesszővel válassza el. A módosítások visszavonják az automatikus regisztráció engedélyét.",
         "data": {
-          "sources": "GitHub-fiókok vagy szervezetek",
-          "topic": "Kötelező GitHub-téma (opcionális)",
-          "exclude": "Kizárt tárolók, soronként egy",
-          "include_forks": "Forkok bevonása",
+          "sources": "GitHub-fiókok vagy szervezetek (vesszővel elválasztva)",
+          "catalogues": "Opcionális katalógus-URL-ek (vesszővel elválasztva)",
           "interval_hours": "Ellenőrzési időköz (óra)",
-          "github_token": "Opcionális, nyilvános olvasási jogosultságú GitHub-token",
-          "clear_token": "Mentett GitHub-token törlése",
-          "catalogues": "Opcionális külső JSON-katalógusok URL-jei"
+          "include_forks": "Forkok bevonása"
         }
       },
       "authorize_and_sync": {
@@ -76,6 +69,16 @@
         "description": "Tiltsa le az automatikus regisztrációt a tárolók eltávolítása nélkül.",
         "data": {
           "confirm": "Megerősítés"
+        }
+      },
+      "advanced": {
+        "title": "Speciális beállítások",
+        "description": "Opcionális szűrők és GitHub-hitelesítő adatok. A token megtartásához hagyja üresen a mezőt. A kizárt tárolókat vesszővel válassza el.",
+        "data": {
+          "topic": "Kötelező GitHub-téma (opcionális)",
+          "exclude": "Kizárt tárolók (vesszővel elválasztva)",
+          "github_token": "Opcionális, nyilvános olvasási jogosultságú GitHub-token",
+          "clear_token": "Mentett GitHub-token törlése"
         }
       }
     },
