@@ -70,7 +70,7 @@ async def safety_names(kind, manager, session):
     return names
 
 
-async def build_backend(hass, session, github, runtime, user_id, candidates, settings):
+async def build_backend(hass, session, github, runtime, user_id, candidates, settings, current_settings):
     if hass.state != CoreState.running:
         raise Blocked("home_assistant_not_ready")
     kind, manager = select_manager(hass)
@@ -107,6 +107,7 @@ async def build_backend(hass, session, github, runtime, user_id, candidates, set
     async def consent(principal, candidate):
         return (not runtime.closed and candidate in approved and runtime.armed
                 and authorized(runtime.record, settings)
+                and current_settings() == settings
                 and runtime.record["user_id"] == principal)
 
     async def identity(candidate):

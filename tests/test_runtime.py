@@ -66,6 +66,11 @@ class SettingsTests(unittest.TestCase):
                      {"sources":"ArrowSK","github_token":"bad token"}):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 parse_settings(data)
+    def test_revision_invalidates_consent(self):
+        a = parse_settings({"sources":"ArrowSK","revision":"a"})
+        b = parse_settings({"sources":"ArrowSK","revision":"b"})
+        self.assertNotEqual(a.fingerprint, b.fingerprint)
+
     def test_fingerprint_changes_with_scope(self):
         a = parse_settings({"sources":"ArrowSK"})
         b = parse_settings({"sources":"ArrowSK","topic":"ha"})
@@ -91,6 +96,17 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         await runtime.revoke("admin")
         self.assertFalse(runtime.armed)
         self.assertEqual((await runtime.run(write=True)).state, "blocked")
+    async def test_registration_event_only_after_verified_write(self):
+        runtime, backend, _ = make_runtime()
+        events = []
+        runtime.registered = lambda names, store: events.append((names, store))
+        await runtime.authorize("admin")
+        await runtime.run(write=False)
+        self.assertEqual(events, [])
+        await runtime.run(write=True)
+        await runtime.run(write=True)
+        self.assertEqual(events, [(("ArrowSK/Test",), "marketplace")])
+
     async def test_no_admin(self):
         runtime, backend, _ = make_runtime()
         with self.assertRaises(Blocked):

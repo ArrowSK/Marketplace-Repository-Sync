@@ -29,4 +29,6 @@ class SyncSensor(SyncEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self):
-        return {"error": self.runtime.status.error} if self.key == "state" else None
+        return ({"error": self.runtime.status.error,
+                 "review_reasons": dict(self.runtime.status.review_reasons)}
+                if self.key == "state" else None)

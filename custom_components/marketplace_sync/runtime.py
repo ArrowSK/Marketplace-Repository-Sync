@@ -22,11 +22,12 @@ class Status:
     last_scan: datetime | None = None
     backend: str = "none"
     error: str | None = None
+    review_reasons: tuple[tuple[str, int], ...] = ()
 
 
 class Runtime:
     def __init__(self, settings, client, journal, consent_store, backend_factory, admin,
-                 changed, discover=scan, *, entry_id):
+                 changed, discover=scan, *, entry_id, registered=None):
         self.entry_id = entry_id
         self.settings = settings
         self.client = client
@@ -35,6 +36,7 @@ class Runtime:
         self.backend_factory = backend_factory
         self.admin = admin
         self.changed = changed
+        self.registered = registered or (lambda names, backend: None)
         self.discover = discover
         self.lock = asyncio.Lock()
         self.status = Status()
@@ -96,21 +98,28 @@ class Runtime:
                 if write and user_id is not None and user_id != principal:
                     raise Blocked("authorizing_admin_required")
                 backend_name = "none"
+                reasons = Counter()
                 if principal and await self.admin(principal) is True:
                     backend = await self.backend_factory(principal, tuple(candidates), self.settings)
                     report = await Reconciler(backend, self.journal).run(candidates, register=write)
                     counts = Counter(o.status for o in report.outcomes)
                     backend_name = backend.kind
+                    reasons = Counter(o.reason for o in report.outcomes if o.status == "review")
+                    names = tuple(o.candidate.full_name for o in report.outcomes if o.status == "registered")
+                    if names:
+                        self.registered(names, backend_name)
                     state = "review_required" if report.halted else "complete"
                 else:
                     counts = Counter(c.status for c in candidates)
                     counts["ready"] = counts.pop("candidate", 0)
                     state = "preview"
+                    reasons = Counter(c.reason for c in candidates if c.status == "review")
                 self.publish(Status(state=state, discovered=len({c.repository_id for c in candidates}),
                                     eligible=counts["ready"], registered=counts["registered"],
                                     existing=counts["existing"], review=counts["review"],
                                     skipped=counts["skipped"], deferred=counts["deferred"],
-                                    last_scan=datetime.now(timezone.utc), backend=backend_name))
+                                    last_scan=datetime.now(timezone.utc), backend=backend_name,
+                                    review_reasons=tuple(sorted(reasons.items()))))
             except RateLimited:
                 self.publish(Status(state="rate_limited", error="github_rate_limit",
                                     last_scan=self.status.last_scan))

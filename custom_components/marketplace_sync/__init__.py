@@ -64,14 +64,23 @@ async def async_setup_entry(hass, entry):
     async def check_admin(user_id):
         return await admin(hass, user_id)
 
+    def current_settings():
+        return parse_settings(dict(entry.data) | dict(entry.options))
+
     async def factory(user_id, candidates, settings):
-        return await build_backend(hass, session, github, runtime, user_id, candidates, settings)
+        return await build_backend(hass, session, github, runtime, user_id, candidates, settings, current_settings)
 
     @callback
     def changed():
         async_dispatcher_send(hass, DOMAIN + "_" + entry.entry_id)
 
-    runtime = Runtime(settings, github, journal, consent, factory, check_admin, changed, entry_id=entry.entry_id)
+    @callback
+    def registered(names, backend):
+        hass.bus.async_fire(DOMAIN + "_registered", {"repositories": list(names),
+                            "count": len(names), "backend": backend})
+
+    runtime = Runtime(settings, github, journal, consent, factory, check_admin, changed,
+                      entry_id=entry.entry_id, registered=registered)
     await runtime.load()
     await journal.load()
     entry.runtime_data = runtime
@@ -82,7 +91,8 @@ async def async_setup_entry(hass, entry):
         await hass.config_entries.async_reload(entry.entry_id)
 
     async def scheduled(_now):
-        await runtime.run(write=runtime.armed)
+        if not runtime.lock.locked():
+            await runtime.run(write=runtime.armed)
 
     entry.async_on_unload(entry.add_update_listener(update_listener))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

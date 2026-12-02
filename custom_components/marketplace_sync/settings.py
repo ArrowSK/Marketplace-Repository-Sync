@@ -13,12 +13,13 @@ class Settings:
     subscriptions: tuple[Subscription, ...]
     interval_hours: int
     token: str
+    revision: str = ""
 
     @property
     def fingerprint(self):
         value = {"sources": [(s.kind, s.owner.casefold(), s.required_topic,
                              s.include_forks, sorted(s.excluded)) for s in self.subscriptions],
-                 "interval": self.interval_hours}
+                 "interval": self.interval_hours, "revision": self.revision}
         # Never store or expose a credential digest in authorization or diagnostics.
         return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
@@ -49,7 +50,10 @@ def parse_settings(data):
     token = data["github_token"].strip()
     if len(token) > 512 or any(c.isspace() for c in token):
         raise ValueError("Invalid GitHub token")
-    return Settings(tuple(sources[k] for k in sorted(sources)), interval, token)
+    revision = data.get("revision", "")
+    if not isinstance(revision, str) or len(revision) > 64:
+        raise ValueError("Invalid configuration revision")
+    return Settings(tuple(sources[k] for k in sorted(sources)), interval, token, revision)
 
 
 def authorized(record, settings):

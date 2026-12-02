@@ -1,4 +1,6 @@
 """Native configuration wizard. Authorization is a separate admin action."""
+from uuid import uuid4
+
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
@@ -33,6 +35,7 @@ def normalized(user_input, previous):
         values["github_token"] = previous.get("github_token", "")
     if clear:
         values["github_token"] = ""
+    values["revision"] = uuid4().hex
     parse_settings(values)
     return values
 
@@ -46,7 +49,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
         if user_input is not None:
             try:
-                return self.async_create_entry(title=NAME, data=normalized(user_input, {}))
+                return self.async_create_entry(title=NAME, data={}, options=normalized(user_input, {}))
             except ValueError:
                 errors["base"] = "invalid_settings"
         return self.async_show_form(step_id="user", data_schema=schema(user_input or {}),
