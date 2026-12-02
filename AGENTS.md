@@ -21,4 +21,4 @@ A subscription-based, registration-only Home Assistant Marketplace / legacy HACS
 - Use small coherent commits. Re-read GitHub CI results before claiming a pass. Do not publish a release or advertise an install badge until packaging and compatibility gates are complete.
 
 ## Current stage
-Checkpoint 2: read-only discovery. Registration adapters, native HA setup, catalogue subscriptions, persistence and stable release are future checkpoints. See docs/checkpoint-1.md and docs/checkpoint-2.md.
+Checkpoint 3: offline registration adapters and reconciliation. Native HA wiring, catalogue subscriptions, packaging and authorized stable-release testing remain. See docs/checkpoint-1.md, docs/checkpoint-2.md and docs/checkpoint-3.md. Use a single shared reconciler and durable write-ahead journal; never automatically clear a pending hold or re-add a previously registered repository that has disappeared.

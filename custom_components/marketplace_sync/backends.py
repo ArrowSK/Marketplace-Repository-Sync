@@ -27,6 +27,7 @@ class NativeBackend:
         self.domains = domains
         self.critical = critical
         self.identity = identity
+        self._bound_manager = None
 
     async def _checked(self):
         expected = MARKETPLACE_TESTED_CONTRACT if self.kind == "marketplace" else HACS_TESTED_CONTRACT
@@ -37,6 +38,8 @@ class NativeBackend:
         m = self.manager()
         if m is None or str(m.stage) != "running" or m.status.startup is not False:
             raise Blocked("backend_not_ready")
+        if self._bound_manager is not None and m is not self._bound_manager:
+            raise Blocked("backend_changed")
         if m.system.disabled is not False:
             raise Blocked("backend_disabled")
         if self.kind == "marketplace":
@@ -48,16 +51,23 @@ class NativeBackend:
                 raise Blocked("native_catalogue_unavailable")
         elif not m.configuration.token or m.githubapi is None:
             raise Blocked("github_not_connected")
+        self._bound_manager = m
         return m
 
     async def _snapshot(self, m):
+        critical = await self.critical()
+        domain_inventory = await self.domains()
+        if not isinstance(critical, (set, frozenset, list, tuple)) or not isinstance(domain_inventory, (set, frozenset, list, tuple)):
+            raise Blocked("invalid_safety_inventory")
+        if self.manager() is not m:
+            raise Blocked("backend_changed")
         blocked = set(m.common.skip) | set(m.common.archived_repositories) | set(m.common.ignored_repositories)
         blocked.update(m.common.renamed_repositories)
         blocked.update(m.common.renamed_repositories.values())
         blocked.update(r.repository for r in m.repositories.list_removed)
         # Caller must return the complete current critical names or raise.
-        blocked.update(await self.critical())
-        domains = frozenset(await self.domains())
+        blocked.update(critical)
+        domains = frozenset(domain_inventory)
         if any(not isinstance(d, str) or not DOMAIN.fullmatch(d) for d in domains):
             raise Blocked("invalid_domain_inventory")
         if any(not valid_name(n) for n in blocked):

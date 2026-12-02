@@ -8,6 +8,7 @@ from custom_components.marketplace_sync.registration import (
     Blocked, Entry, MemoryJournal, Reconciler, Snapshot, plan,
 )
 from custom_components.marketplace_sync.backends import NativeBackend
+from custom_components.marketplace_sync.journal import StoreJournal
 
 
 def candidate(i=1, name="Owner/One", domain="one"):
@@ -79,6 +80,19 @@ class ReconcileTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([x.status for x in report.outcomes], ["review", "deferred"])
         self.assertEqual(j.values, {1: "pending"})
         await r.run([candidate()], register=True)
+        self.assertEqual(f.writes, [1])
+
+    async def test_cancellation_leaves_hold(self):
+        class Cancelled(Fake):
+            async def register(self, c):
+                self.writes.append(c.repository_id)
+                raise asyncio.CancelledError()
+        f, j = Cancelled(), MemoryJournal()
+        with self.assertRaises(asyncio.CancelledError):
+            await Reconciler(f, j).run([candidate()], register=True)
+        self.assertEqual(j.values, {1: "pending"})
+        r = await Reconciler(f, j).run([candidate()], register=True)
+        self.assertEqual(r.outcomes[0].reason, "previous_write_uncertain")
         self.assertEqual(f.writes, [1])
 
     async def test_persistence_failure(self):
@@ -237,6 +251,20 @@ class BackendTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(r.halted)
         self.assertFalse(m.writes)
 
+    async def test_manager_replacement_refused(self):
+        holder = [Manager()]
+        b = backend(holder[0], manager=lambda: holder[0])
+        await b.snapshot()
+        holder[0] = Manager()
+        with self.assertRaisesRegex(Blocked, "backend_changed"):
+            await b.snapshot()
+
+    async def test_missing_safety_feed_refused(self):
+        async def missing():
+            return None
+        with self.assertRaisesRegex(Blocked, "invalid_safety_inventory"):
+            await backend(Manager(), critical=missing).snapshot()
+
     async def test_consent_identity(self):
         async def no(*args):
             return False
@@ -245,6 +273,31 @@ class BackendTests(unittest.IsolatedAsyncioTestCase):
             r = await Reconciler(backend(m, **{field:no}), MemoryJournal()).run([candidate()], register=True)
             self.assertTrue(r.halted)
             self.assertFalse(m.writes)
+
+
+class FakeStore:
+    def __init__(self):
+        self.data = None
+
+    async def async_load(self):
+        return self.data
+
+    async def async_save(self, data):
+        self.data = data
+
+
+class JournalTests(unittest.IsolatedAsyncioTestCase):
+    async def test_roundtrip_across_instances(self):
+        store = FakeStore()
+        self.assertEqual(await StoreJournal(store).load(), {})
+        await StoreJournal(store).save({123: "pending", 456: "registered"})
+        self.assertEqual(await StoreJournal(store).load(), {123: "pending", 456: "registered"})
+
+    async def test_invalid_storage_fails_closed(self):
+        store = FakeStore()
+        store.data = {"schema": 1, "repositories": {"01": "registered"}}
+        with self.assertRaisesRegex(Blocked, "invalid_journal"):
+            await StoreJournal(store).load()
 
 
 if __name__ == "__main__":
