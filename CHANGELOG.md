@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.5 — review flow hotfix
+
+- Fix missing Home Assistant step handlers for repository detail and all nine result menus, which caused the blank error dialog in v1.1.4.
+- Test real upstream FlowManager navigation, re-display, result screens and all declared translated menu destinations. No change to discovery, registration or authorization.
+
 ## 1.1.4 — configuration navigation and selectable review
 
 - Native back navigation on confirmation, results and review screens; unsaved form edits can be discarded without revoking consent.

@@ -100,6 +100,8 @@ class OptionsFlow(config_entries.OptionsFlow):
         self._selected = None
         self._review_page = 1
         self._review_choices = ()
+        self._detail_index = None
+        self._last_result = None
         return self.async_show_menu(step_id="init", menu_options=[
             "subscriptions", "advanced", "repository_results", "authorize_and_sync",
             "authorize", "sync", "revoke"])
@@ -127,9 +129,43 @@ class OptionsFlow(config_entries.OptionsFlow):
             data_schema=schema(user_input or previous, section, navigation=True), errors=errors)
 
     def _result_menu(self, reason, details=None):
+        self._last_result = (reason, dict(details or {}))
         return self.async_show_menu(step_id="result_" + reason,
             menu_options=["back", "repository_results"],
             description_placeholders=details or {})
+
+    async def _redisplay_result(self, reason):
+        saved = getattr(self, "_last_result", None)
+        if saved is None or saved[0] != reason:
+            return await self.async_step_init()
+        return self._result_menu(reason, saved[1])
+
+    async def async_step_result_not_ready(self, user_input=None):
+        return await self._redisplay_result("not_ready")
+
+    async def async_step_result_busy(self, user_input=None):
+        return await self._redisplay_result("busy")
+
+    async def async_step_result_authorized(self, user_input=None):
+        return await self._redisplay_result("authorized")
+
+    async def async_step_result_revoked(self, user_input=None):
+        return await self._redisplay_result("revoked")
+
+    async def async_step_result_sync_result(self, user_input=None):
+        return await self._redisplay_result("sync_result")
+
+    async def async_step_result_action_failed(self, user_input=None):
+        return await self._redisplay_result("action_failed")
+
+    async def async_step_result_no_results(self, user_input=None):
+        return await self._redisplay_result("no_results")
+
+    async def async_step_result_rate_limited(self, user_input=None):
+        return await self._redisplay_result("rate_limited")
+
+    async def async_step_result_selected_result(self, user_input=None):
+        return await self._redisplay_result("selected_result")
 
     async def async_step_repository_results(self, user_input=None):
         self._review_page = 1
@@ -200,12 +236,20 @@ class OptionsFlow(config_entries.OptionsFlow):
         if row.get("repository_id") is not None and (target is None or target[0] != row["repository_id"]):
             return self._result_menu("action_failed", {"reason": "repository_selection_changed"})
         self._selected = target if row.get("repository_id") is not None else None
+        self._detail_index = index
         from .review import render_rows
         options = ["review_list", "back"]
         if self._selected is not None and row["status"] in ("review", "deferred", "ready"):
             options.insert(0, "retry_selected")
         return self.async_show_menu(step_id="repository_detail",
             menu_options=options, description_placeholders={"repository": render_rows((row,))})
+
+    async def async_step_repository_detail(self, user_input=None):
+        # Every menu returned to HA must have an actual matching step handler.
+        index = getattr(self, "_detail_index", None)
+        if index is None:
+            return await self.async_step_review_list()
+        return await self._select_repository(index)
 
     async def async_step_repository_0(self, user_input=None):
         return await self._select_repository(0)

@@ -112,6 +112,78 @@ class UIActionSmoke(unittest.IsolatedAsyncioTestCase):
         runtime.revoke.assert_awaited_once_with("fixture")
 
 
+class FlowManagerNavigationSmoke(unittest.IsolatedAsyncioTestCase):
+    """Exercise the real upstream flow manager, not just individual methods."""
+
+    async def test_review_navigation_and_every_result_menu(self):
+        from homeassistant.data_entry_flow import FlowManager, FlowResultType
+        from unittest.mock import patch, PropertyMock
+        flow = config_flow.OptionsFlow()
+        row = {"repository":"Owner/One","repository_id":1,"status":"review",
+               "reason":"missing_hacs_manifest"}
+        runtime = SimpleNamespace(
+            repository_results=AsyncMock(return_value=((row,), True)),
+            repository_target=AsyncMock(return_value=(1, "Owner/One")))
+        entry = SimpleNamespace(runtime_data=runtime)
+        hass = SimpleNamespace(config_entries=SimpleNamespace(
+            async_loaded_entries=lambda _: [entry]))
+
+        class Manager(FlowManager):
+            async def async_create_flow(self, handler_key, *, context=None, data=None):
+                return flow
+            async def async_finish_flow(self, current, result):
+                return result
+
+        manager = Manager(hass)
+        with patch.object(config_flow, "options_admin", AsyncMock(return_value="fixture")), patch.object(
+                config_flow.OptionsFlow, "config_entry", new_callable=PropertyMock, return_value=entry):
+            initial = await manager.async_init("marketplace_sync")
+            flow_id = initial["flow_id"]
+            async def choose(step):
+                result = await manager.async_configure(flow_id, {"next_step_id":step})
+                self.assertEqual(result["type"], FlowResultType.MENU)
+                self.assertTrue(callable(getattr(flow,"async_step_"+result["step_id"],None)))
+                return result
+
+            self.assertEqual((await choose("repository_results"))["step_id"], "repository_results")
+            detail = await choose("repository_0")
+            self.assertEqual(detail["step_id"], "repository_detail")
+            self.assertIn("retry_selected", detail["menu_options"])
+            self.assertEqual((await manager.async_configure(flow_id))["step_id"],"repository_detail")
+            self.assertEqual((await choose("review_list"))["step_id"],"repository_results")
+            await choose("repository_0")
+            self.assertEqual((await choose("retry_selected"))["step_id"],"retry_selected")
+            await choose("back")
+            await choose("repository_results")
+            runtime.repository_target.return_value = (2,"Owner/One")
+            self.assertEqual((await choose("repository_0"))["step_id"],"result_action_failed")
+            self.assertEqual((await manager.async_configure(flow_id))["step_id"],"result_action_failed")
+            await choose("back")
+            runtime.repository_results.return_value = ((),True)
+            self.assertEqual((await choose("repository_results"))["step_id"],"result_no_results")
+            await choose("back")
+            self.assertEqual((await choose("sync"))["step_id"],"sync")
+            await choose("back")
+            # Verify all informational result steps via upstream validation.
+            for reason in ("not_ready","busy","authorized","revoked","sync_result",
+                           "action_failed","no_results","rate_limited","selected_result"):
+                flow._result_menu(reason, {"reason":"fixture"})
+                result = await manager._async_handle_step(flow, "result_"+reason, None)
+                self.assertEqual(result["step_id"],"result_"+reason)
+                self.assertEqual(result["type"],FlowResultType.MENU)
+                await choose("back")
+            self.assertEqual(manager.async_get(flow_id)["step_id"],"init")
+            manager.async_abort(flow_id)
+
+    def test_all_translated_option_screens_have_handlers(self):
+        root = Path(__file__).resolve().parents[1] / "custom_components" / "marketplace_sync"
+        options = json.loads((root / "strings.json").read_text())["options"]["step"]
+        for step, config in options.items():
+            self.assertTrue(callable(getattr(config_flow.OptionsFlow,"async_step_"+step,None)),step)
+            for choice in config.get("menu_options",{}):
+                self.assertTrue(callable(getattr(config_flow.OptionsFlow,"async_step_"+choice,None)),choice)
+
+
 class ContractSmoke(unittest.TestCase):
     def test_api_imports_and_signatures(self):
         self.assertGreaterEqual(tuple(map(int, __version__.split(".")[:2])), (2026, 8))

@@ -1,0 +1,3 @@
+# Review navigation hotfix
+
+Fixes the blank Error dialog after selecting a repository in v1.1.4. Home Assistant requires matching handlers for the detail menu and every result screen. Adds all missing handlers and upstream FlowManager regression coverage. No changes to existing configuration, credentials, authorization, registration or discovery. Update and restart, then open Configure → Repository results and review.
