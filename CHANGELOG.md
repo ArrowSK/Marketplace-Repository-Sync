@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Identify unavailable removed and critical feeds separately and retain the catalogue error across reloads. Registration remains blocked during outages.
+- Declare the HTTP dependency and UI-only configuration schema. Include source icons and run HACS and hassfest validation.
+
 ## 1.1.5 — review flow hotfix
 
 - Fix missing Home Assistant step handlers for repository detail and all nine result menus, which caused the blank error dialog in v1.1.4.

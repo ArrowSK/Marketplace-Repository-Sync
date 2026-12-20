@@ -15,8 +15,9 @@ try:
 except ModuleNotFoundError as exc:
     if exc.name != "homeassistant":
         raise
-else:
-    CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+    cv = None
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN) if cv else None
 
 
 async def async_setup(hass, config):
