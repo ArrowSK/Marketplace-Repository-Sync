@@ -20,13 +20,17 @@ To opt in, open the integration's Configure menu and choose Authorize and synchr
 
 Look at **Scan status** on the integration device. In **History**, find the last transition after **Reconciling**. A reload restores discovery counts and resets the live registration counters. The **Last scan** timestamp records discovery and can advance even when registration fails. Scheduled intervals start again when the integration loads.
 
-- **Blocked** — Inspect the `error` attribute in **Developer tools → States**. In release 1.1.5, `native_catalogue_unavailable` covers both unreachable categories and safety feeds. The next version distinguishes `native_removed_feed_unavailable` and `native_critical_feed_unavailable` and retains these catalogue errors with the discovery snapshot across reloads. A cached error describes the earlier scan.
-- **Marketplace feed failure** — In the native Marketplace integration diagnostics inspect only `unreachable_feeds` and `unreachable_categories`. Do not post the full diagnostics. General catalogue connectivity can be healthy while a specific feed is flagged. Wait for Marketplace to refresh. Once both lists are empty, an authorized scheduled run can try again. Do not edit storage or disable safety checks.
+- **Blocked** — Inspect the `error` attribute in **Developer tools → States**. In release 1.1.5, `native_catalogue_unavailable` covers both unreachable categories and safety feeds. Version 1.1.6 distinguishes `native_removed_feed_unavailable` and `native_critical_feed_unavailable` and retains these catalogue errors with the discovery snapshot across reloads. A cached error describes the earlier scan.
+- **Marketplace feed failure** — In the native Marketplace integration diagnostics inspect only `unreachable_feeds` and `unreachable_categories`. Do not post the full diagnostics. General catalogue connectivity can be healthy while a specific feed is flagged. If verification fails, wait for the next Marketplace refresh and scheduled scan. Do not edit storage or disable safety checks.
 - **Complete** — Open **Repository results and review** and verify a newly registered project in the native store. On the next run it should already exist. **Synchronize now** can add repositories. Use **Scan now (preview)** for a read-only check.
 
 ### Core 2026.12.2
 
 The [Marketplace client](https://github.com/home-assistant/core/blob/2026.12.2/homeassistant/components/marketplace/data_client.py#L126-L174) raises `NotModifiedError` on HTTP 304. This [inherits from MarketplaceError](https://github.com/home-assistant/core/blob/2026.12.2/homeassistant/components/marketplace/exceptions.py). The [removed feed handler](https://github.com/home-assistant/core/blob/2026.12.2/homeassistant/components/marketplace/base.py#L1346-L1360) treats that exception like an outage. A genuine outage can produce the same diagnostic. Reauthorizing cannot repair the feed.
+
+Starting with 1.1.6, if only the removed feed is flagged, Repository Sync requires successful, unconditional HTTP 200 downloads of both canonical safety feeds. The removed list must be nonempty and every name must also appear in Marketplace’s own removal inventory. Additional native exclusions remain blocked. An expired or malformed response, a missing removal, an unreachable category or another failed feed stops registration. The integration leaves Core’s flags and caches untouched.
+
+After upgrading, check **Scan status** after the next scheduled run. An administrator who has already authorized registration can use **Synchronize now** to run sooner. Existing authorization remains valid if the settings and store identity are unchanged.
 
 ### Other issues
 

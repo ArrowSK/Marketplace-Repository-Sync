@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.1.6 — Marketplace removal checks
 
-- Identify unavailable removed and critical feeds separately and retain the catalogue error across reloads. Registration remains blocked during outages.
+- Handle the unchanged-feed flag only when a fresh independent removal list is corroborated by the native inventory.
+
+- Identify unavailable removed and critical feeds separately and retain the catalogue error across reloads. Unverified inventories block registration.
 - Declare the HTTP dependency and UI-only configuration schema. Include source icons and run HACS and hassfest validation.
 
 ## 1.1.5 — review flow hotfix

@@ -22,7 +22,7 @@
 Follow a GitHub user, organisation or curated list from Home Assistant. When a publisher adds a public repository, Repository Sync checks whether your store can register it. You decide what to install. The integration never installs, updates or removes software.
 
 > [!IMPORTANT]
-> **Registration has a known limitation on Core 2026.12.2.** Marketplace can flag its removed-repositories feed as unavailable even when the feed is unchanged. Discovery can still succeed. Registration stops until Marketplace reports a healthy catalogue. [Check your scan result](docs/installation.md#check-the-result) before relying on scheduled registration.
+> **Upgrading from 1.1.5?** Version 1.1.6 handles an unchanged removed-repositories feed on Core 2026.12.2. It cross-checks the current removal list with Marketplace before proceeding. No Core changes are needed. [Check your scan result](docs/installation.md#check-the-result) after upgrading.
 
 ## Start with a preview
 
