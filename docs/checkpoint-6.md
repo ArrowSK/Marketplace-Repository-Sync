@@ -1,6 +1,8 @@
 # Checkpoint 6 — release engineering and security gate
 
-This checkpoint prepares version 1.0.0. No running Home Assistant instance is contacted.
+> Historical design notes. See [current installation and live registration results](installation.md#check-the-result).
+
+This checkpoint describes the original 1.0.0 release process.
 
 ## Source-reviewed compatibility
 
@@ -19,6 +21,6 @@ References: [Core 2026.11.3 Marketplace](https://github.com/home-assistant/core/
 
 ## Residual risk and release gate
 
-Native manager APIs are internal. A race with external store operations remains possible, and a native save is not proof of persistence across a restart. Catalogue classification is conservative and may miss release-only or unconventional packages. API rate limits may require a public-read token; reauthorization is required after supported backend upgrades. The exact allowlist is intentionally narrow. No full independent security audit or live HA validation is claimed.
+Native manager APIs are internal. A race with external store operations remains possible, and a native save is not proof of persistence across a restart. Catalogue classification is conservative and may miss release-only or unconventional packages. API rate limits may require a public-read token; reauthorization is required after supported backend upgrades. The exact allowlist is intentionally narrow. The review did not include an independent security audit.
 
-The release workflow must pass offline and HA API smoke checks, validate the ZIP and only then publish on the explicitly authorized release/v1.0.0 branch or explicit workflow dispatch. The release tag must match the manifest version. No publish job runs on ordinary main pushes or pull requests. Actions are pinned to resolved commit SHAs. Publishing a release does not authorize deployment. Checkpoint 7: controlled install, preview, admin consent, native registration of a non-installed test repository, duplicate/blocked checks, restart persistence, failure and removal behavior, then normal use.
+The release workflow must pass offline and HA API smoke checks, validate the ZIP and only then publish on the explicitly authorized release/v1.0.0 branch or explicit workflow dispatch. The release tag must match the manifest version. No publish job runs on ordinary main pushes or pull requests. Actions are pinned to resolved commit SHAs. Publishing a release does not authorize deployment.

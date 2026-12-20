@@ -1,5 +1,7 @@
 # Checkpoint 2 — GitHub discovery
 
+> Historical design notes. See [current installation and live registration results](installation.md#check-the-result).
+
 ## Scope and implementation
 - Public GitHub user and organization repository lists; explicit account kind, 100 repositories per page, bounded paging with duplicate detection. No search indexing dependency.
 - Optional topic filter, case-insensitive exclusion list, fork inclusion, skip private/archived/disabled repositories.

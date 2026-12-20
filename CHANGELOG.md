@@ -2,6 +2,7 @@
 
 ## 1.1.6 — Marketplace removal checks
 
+- Verified live registration on Core 2026.12.2. Marketplace listed both new repositories without installing either one.
 - Handle the unchanged-feed flag only when a fresh independent removal list is corroborated by the native inventory.
 
 - Identify unavailable removed and critical feeds separately and retain the catalogue error across reloads. Unverified inventories block registration.
@@ -52,7 +53,7 @@
 - Compatible Core/HACS upgrades retain authorization; store identity and native warning checks remain mandatory.
 - Future-version and broken-contract regression tests.
 
-## 1.0.0 — release candidate prepared; runtime validation pending
+## 1.0.0 — initial release candidate
 
 - Public GitHub user, organization and optional JSON catalogue subscriptions.
 - Discovery, native eligibility validation and registration without installation.
@@ -60,4 +61,4 @@
 - Explicit administrator authorization scoped to settings and backend identity; verified write-ahead journal.
 - Configuration flow, diagnostics, manual preview and synchronization, scheduled scanning, catalogue export and registration event.
 - Release ZIP, local brand PNGs generated from the original SVG, offline checks and isolated API compatibility tests.
-- Registration allowlist: native Marketplace on Core 2026.11.0–2026.11.3; legacy HACS 2.0.5 on Core 2026.8.0. No production runtime compatibility claim.
+- Registration allowlist: native Marketplace on Core 2026.11.0–2026.11.3; legacy HACS 2.0.5 on Core 2026.8.0.

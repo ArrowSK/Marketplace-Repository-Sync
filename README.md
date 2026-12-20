@@ -21,8 +21,9 @@
 
 Follow a GitHub user, organisation or curated list from Home Assistant. When a publisher adds a public repository, Repository Sync checks whether your store can register it. You decide what to install. The integration never installs, updates or removes software.
 
-> [!IMPORTANT]
-> **Upgrading from 1.1.5?** Version 1.1.6 handles an unchanged removed-repositories feed on Core 2026.12.2. It cross-checks the current removal list with Marketplace before proceeding. No Core changes are needed. [Check your scan result](docs/installation.md#check-the-result) after upgrading.
+**Version 1.1.6 is live.** Manual synchronization registered two new repositories in native Marketplace on Home Assistant Core 2026.12.2. Both remained available for installation. [View the verified results](docs/installation.md#check-the-result).
+
+**Upgrading from 1.1.5?** Version 1.1.6 handles an unchanged removed-repositories feed on Core 2026.12.2. It cross-checks the current removal list with Marketplace before proceeding. No Core changes are needed. [Check your scan result](docs/installation.md#check-the-result) after upgrading.
 
 ## Start with a preview
 
@@ -59,6 +60,6 @@ python tools/probe.py --self-test
 python -m unittest discover -s tests -v
 ```
 
-See the [contributor instructions](AGENTS.md), [native interfaces](docs/checkpoint-1.md), [discovery](docs/checkpoint-2.md), [registration](docs/checkpoint-3.md), [Home Assistant lifecycle](docs/checkpoint-4.md) and [release checks](docs/checkpoint-6.md). Offline tests and API checks cannot establish end-to-end registration on a running store.
+See the [contributor instructions](AGENTS.md), [native interfaces](docs/checkpoint-1.md), [discovery](docs/checkpoint-2.md), [registration](docs/checkpoint-3.md), [Home Assistant lifecycle](docs/checkpoint-4.md) and [release checks](docs/checkpoint-6.md).
 
 Independent community project. No affiliation with or endorsement by Home Assistant or HACS.

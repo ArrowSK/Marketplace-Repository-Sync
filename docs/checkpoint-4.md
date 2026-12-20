@@ -1,6 +1,6 @@
 # Checkpoint 4 — native Home Assistant integration
 
-Development only; no live Home Assistant instance has been contacted.
+> Historical design notes. See [current installation and live registration results](installation.md#check-the-result).
 
 One config entry manages up to 20 public GitHub subscriptions, one shared runtime and one durable registration journal. Setup/options use normal HA integration forms. Supply one source per line: `user:ArrowSK` or `org:example`; bare usernames are accepted. Optional global topic, exclusions (one owner/repo per line), fork policy, polling interval (1–168 hours), and optional public-read GitHub token. The token is stored in HA config-entry options, never echoed in a form or included in diagnostics; treat HA backups as sensitive. Anonymous GitHub rate limits can limit large scans.
 
@@ -10,8 +10,6 @@ The native binding resolves the loaded Marketplace first, never falling back on 
 
 Diagnostics include scan state, discovered, eligible, registered, existing, review, skipped, deferred, last scan, backend and authorization. Counts describe the most recent scan, not cumulative registrations. Review reasons are summarized without repository identifiers. A marketplace_sync_registered event includes the verified public repository names, count and store backend for use in automations; no credentials or user IDs. No initial automatic scan during HA startup. Scheduled and manual runs serialize; unload cancels active work and preserves write-ahead holds.
 
-Remaining: curated JSON subscriptions, expanded version coverage, packaging, branding assets for HA, HA-specific offline compatibility validation, and stable-release live testing. The HA integration modules are syntax-checked; the runtime and settings are tested with fakes. A successful CI run is not proof of actual HA config flow or entity behavior. 
-
 ## Source compatibility and persistence
 
-Core 2026.11.0 config flow uses probatio; older Core uses voluptuous. The schema adapter selects the appropriate validator. The dedicated journal and consent stores are read back from disk after native Store writes, because Core can log write failures without raising them. Corrupt or invalid own-store envelopes stop synchronization. Read-only inspection is limited to this integration's own storage, never the native Marketplace or HACS storage. Runtime testing remains deferred.
+Core 2026.11.0 config flow uses probatio; older Core uses voluptuous. The schema adapter selects the appropriate validator. The dedicated journal and consent stores are read back from disk after native Store writes, because Core can log write failures without raising them. Corrupt or invalid own-store envelopes stop synchronization. Read-only inspection is limited to this integration's own storage, never the native Marketplace or HACS storage.

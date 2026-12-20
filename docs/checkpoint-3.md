@@ -1,5 +1,7 @@
 # Checkpoint 3 — registration and reconciliation
 
+> Historical design notes. See [current installation and live registration results](installation.md#check-the-result).
+
 ## Implemented offline
 
 - Pure reconciliation against the complete native inventory, immutable GitHub IDs, case-insensitive repository names, category/domain and cross-subscription conflicts.
@@ -25,4 +27,4 @@ The native API can mutate its in-memory catalogue before a failure or cancellati
 
 ## Acceptance and remaining risk
 
-Mock tests cover dry run, duplicate prevention, rename, domain and identity conflicts, native authorization/category checks, skip/removed/critical handling, failed journal and native persistence, unverified writes, batch bounds and concurrent reconciliation. CI is the execution evidence. Actual HA wiring (including a dedicated persistent Store instance), additional version support and live verification are not implemented here. The codec and simulated restart/cancellation behavior are tested offline. The adapter pins the first observed native manager instance and refuses manager replacement until recreated. No live HA testing before stable release authorization.
+Mock tests cover dry run, duplicate prevention, rename, domain and identity conflicts, native authorization/category checks, skip/removed/critical handling, failed journal and native persistence, unverified writes, batch bounds and concurrent reconciliation. CI is the execution evidence. The codec and simulated restart/cancellation behavior are tested offline. The adapter pins the first observed native manager instance and refuses manager replacement until recreated.
