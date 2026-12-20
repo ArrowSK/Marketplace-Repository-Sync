@@ -1,5 +1,7 @@
 # Checkpoint 1 — native registration feasibility
 
+> Historical design notes. See [current installation and live registration results](installation.md#check-the-result).
+
 Date: 2026-12-02. Evidence: Home Assistant Core tag 2026.11.0 and legacy HACS main source as retrieved on this date. HACS release pinning remains an acceptance task.
 
 ## Verified source contracts
@@ -49,5 +51,3 @@ Optional write test: append `--register` on a disposable instance, with a known 
 - [ ] Verify catalogue entry persists after staging restart; no change to previously installed components or entities.
 - [ ] Validate an authorized in-process adapter without a stored extra admin token; choose production transport only after tests pass.
 - [ ] Read-only production scan via HA MCP; record exact installed Core/store versions before any production registration.
-
-No live HA test has been performed. Maintainer decision (2026-12-02): defer all live Home Assistant testing until the stable release is ready and explicitly authorized. Offline syntax and contract tests passed in [GitHub Actions](https://github.com/ArrowSK/Marketplace-Repository-Sync/actions/runs/46911149320). The source contract is established; end-to-end feasibility and persistence are not yet proven. Do not treat this checkpoint as released software.

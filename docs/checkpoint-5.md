@@ -1,6 +1,6 @@
 # Checkpoint 5 — curated JSON catalogues
 
-Development only; no live Home Assistant access or deployment.
+> Historical design notes. See [current installation and live registration results](installation.md#check-the-result).
 
 ## Optional: create and subscribe
 

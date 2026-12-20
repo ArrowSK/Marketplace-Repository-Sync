@@ -1,6 +1,6 @@
 # Security review — v1.1.0 to v1.1.1
 
-Scope: integration lifecycle, authorization, registration adapters, GitHub discovery and optional catalogues, persistence, diagnostics, configuration, tooling and release workflows. Manual source review and offline regressions; no live system testing.
+Scope: integration lifecycle, authorization, registration adapters, GitHub discovery and optional catalogues, persistence, diagnostics, configuration, tooling and release workflows. This review covers source and regression tests. The [live registration check](installation.md#check-the-result) covers functional behaviour.
 
 | Finding | Severity estimate | Remediation |
 | --- | --- | --- |
@@ -13,4 +13,4 @@ Scope: integration lifecycle, authorization, registration adapters, GitHub disco
 
 These are code-level severity estimates, not assigned CVEs or CVSS scores. No exploitation or compromise observed. Existing authorization requires one-time renewal; compatible Core/HACS upgrades retain consent.
 
-Residual limitations: trusted publishers may intentionally change their content; registration is not installation or a third-party code audit. Native manager operations are not transactional with this integration; a race after final verification remains possible. Loss of both authorization and journal files, or total storage failure, cannot be made fully recoverable by software alone; use backups and disable sync if a storage error occurs. The canonical safety feed is a deliberate dependency, even for mirror users; unavailability pauses registration. Native runtime persistence, resource use and actual locale rendering still require controlled testing. No independent penetration test or exhaustive upstream dependency audit was performed.
+Residual limitations: trusted publishers may intentionally change their content; registration is not installation or a third-party code audit. Native manager operations are not transactional with this integration; a race after final verification remains possible. Loss of both authorization and journal files, or total storage failure, cannot be made fully recoverable by software alone; use backups and disable sync if a storage error occurs. The canonical safety feed is a deliberate dependency, even for mirror users; unavailability pauses registration. The live check did not measure persistence across a restart, resource use or rendering in every language. No independent penetration test or exhaustive upstream dependency audit was performed.

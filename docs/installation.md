@@ -1,6 +1,6 @@
-# Controlled installation and configuration
+# Installation and configuration
 
-Back up your Home Assistant configuration before installation. Use a [published release](https://github.com/ArrowSK/Marketplace-Repository-Sync/releases), as the default branch may contain unreleased changes. Start with preview. End-to-end registration remains under evaluation.
+Back up your Home Assistant configuration before installation. Use a [published release](https://github.com/ArrowSK/Marketplace-Repository-Sync/releases), as the default branch may contain unreleased changes. Start with preview to check the sources before authorizing registration.
 
 ## Compatibility
 
@@ -17,6 +17,8 @@ In Settings → Devices & services → Add integration, search for Marketplace R
 To opt in, open the integration's Configure menu and choose Authorize and synchronize now, then confirm. The menu also provides separate authorization, synchronization, revocation and subscription settings. Alternatively, as an active administrator open Developer tools → Actions and invoke marketplace_sync.authorize with confirm: true. For native Marketplace, first accept its warning and connect GitHub through its own UI. Then marketplace_sync.sync performs registration only. The scheduled scan runs after the configured interval. Changing options or backend identity requires reauthorization. Compatible version upgrades do not; native warning acceptance is still required. Existing v1.0 and v1.1.0 consent requires one-time reauthorization for the hardened contract. If journal_missing is reported, recover the original journal from backup rather than recreating it. marketplace_sync.revoke disables automatic registration. No repository is automatically installed or removed.
 
 ## Check the result
+
+On 20 December 2026, an administrator ran **Synchronize now** with version 1.1.6 on Home Assistant Core 2026.12.2. Native Marketplace confirmed two new custom repositories. Both remained uninstalled. The scan also recognized nine existing repositories, held three for review and deferred none. Your counts will depend on the subscriptions and the repositories already in your store.
 
 Look at **Scan status** on the integration device. In **History**, find the last transition after **Reconciling**. A reload restores discovery counts and resets the live registration counters. The **Last scan** timestamp records discovery and can advance even when registration fails. Scheduled intervals start again when the integration loads.
 

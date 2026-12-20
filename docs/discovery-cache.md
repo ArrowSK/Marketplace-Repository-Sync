@@ -22,4 +22,4 @@ If discovery fails or is interrupted, keep the prior successful snapshot marked 
 
 A cache snapshot is not a permanent history and is not a native store backup. It cannot grant registration permission. API responses are fetched anew on each scan; conditional response caches are limited to that scan. A public-read GitHub token may be needed for larger accounts due to anonymous rate limits.
 
-No live Home Assistant deployment or runtime testing has been performed. All tests are offline until stable-release authorization.
+The [installation guide](installation.md#check-the-result) explains how to distinguish restored counts from a completed registration.
