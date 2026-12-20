@@ -9,6 +9,15 @@ from .registration import Blocked
 from .runtime import Runtime
 from .settings import parse_settings
 
+# Pure modules are also imported by the standalone offline probe.
+try:
+    from homeassistant.helpers import config_validation as cv
+except ModuleNotFoundError as exc:
+    if exc.name != "homeassistant":
+        raise
+else:
+    CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
 
 async def async_setup(hass, config):
     """Register admin-only actions, including explicit user-context enforcement."""

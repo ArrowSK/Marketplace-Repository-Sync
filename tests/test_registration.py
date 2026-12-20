@@ -200,6 +200,25 @@ def backend(m, **overrides):
 
 
 class BackendTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unavailable_inventory_blocks_until_native_recovery(self):
+        for field, value, reason in (
+            ("unreachable_feeds", "removed", "native_removed_feed_unavailable"),
+            ("unreachable_feeds", "critical", "native_critical_feed_unavailable"),
+            ("unreachable_feeds", "unknown", "native_catalogue_unavailable"),
+            ("unreachable_categories", "integration", "native_catalogue_unavailable"),
+        ):
+            with self.subTest(value=value):
+                m = Manager()
+                getattr(m, field).add(value)
+                sync = Reconciler(backend(m), MemoryJournal())
+                with self.assertRaisesRegex(Blocked, reason):
+                    await sync.run([candidate()], register=True)
+                self.assertFalse(m.writes)
+                self.assertEqual(m.saves, 0)
+                getattr(m, field).clear()
+                await sync.run([candidate()], register=True)
+                self.assertEqual(len(m.writes), 1)
+
     async def test_marketplace_native_write(self):
         m = Manager()
         r = await Reconciler(backend(m), MemoryJournal()).run([candidate()], register=True)

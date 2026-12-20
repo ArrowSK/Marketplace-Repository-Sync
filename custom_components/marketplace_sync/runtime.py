@@ -6,7 +6,7 @@ from datetime import datetime
 from uuid import uuid4
 
 from .discovery import DiscoveryError, RateLimited, scan
-from .discovery_cache import DiscoveryCache
+from .discovery_cache import CATALOGUE_ERRORS, DiscoveryCache
 from .catalogue import CatalogueClient, scan_catalogues, export_catalogue
 from .registration import Blocked, CATEGORIES, Reconciler, Snapshot, plan
 from .settings import authorized
@@ -86,6 +86,7 @@ class Runtime:
             return
         if cached is not None:
             self.status = Status(state="cached" if cached.fresh else "cached_stale",
+                                 error=cached.catalogue_error,
                                  discovered=cached.discovered, eligible=cached.eligible,
                                  review=cached.review, skipped=cached.skipped,
                                  last_scan=cached.refreshed_at,
@@ -210,6 +211,7 @@ class Runtime:
                         await self.journal.set_authorization_nonce(None)
                         await self.consent_store.async_save({"journal_initialized": True})
                         raise Blocked("backend_reauthorization_required")
+                    self.publish(replace(self.status, backend=backend.kind))
                     report = await Reconciler(backend, self.journal).run(candidates, register=write, target=target)
                     counts = Counter(o.status for o in report.outcomes)
                     backend_name = backend.kind
@@ -248,6 +250,12 @@ class Runtime:
                     self.request_cache.limited(exc)
                 self.publish(replace(self.status, state="rate_limited", error="github_rate_limit"))
             except Blocked as exc:
+                if self.status.state == "reconciling" and str(exc) in CATALOGUE_ERRORS:
+                    try:
+                        await self.cache.save_catalogue_error(str(exc))
+                    except Blocked:
+                        # Keep the original safety failure visible even if storage failed.
+                        pass
                 self.publish(replace(self.status, state="blocked", error=str(exc)))
             except Exception:
                 # Do not expose HTTP bodies, tokens, user IDs or arbitrary exception text.

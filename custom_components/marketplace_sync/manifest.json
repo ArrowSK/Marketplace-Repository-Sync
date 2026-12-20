@@ -10,7 +10,7 @@
   ],
   "iot_class": "cloud_polling",
   "integration_type": "service",
-  "dependencies": [],
+  "dependencies": ["http"],
   "after_dependencies": [
     "marketplace",
     "hacs"

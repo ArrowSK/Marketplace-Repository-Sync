@@ -105,6 +105,10 @@ class NativeBackend:
                 raise Blocked("warning_not_accepted")
             if m.github_connected is not True:
                 raise Blocked("github_not_connected")
+            if "removed" in m.unreachable_feeds:
+                raise Blocked("native_removed_feed_unavailable")
+            if "critical" in m.unreachable_feeds:
+                raise Blocked("native_critical_feed_unavailable")
             if m.unreachable_feeds or m.unreachable_categories:
                 raise Blocked("native_catalogue_unavailable")
         elif not m.configuration.token or m.githubapi is None:
