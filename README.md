@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/icon.svg" width="112" height="112" alt="Marketplace Repository Sync icon">
+  <img src="custom_components/marketplace_sync/brand/icon.png" width="112" height="112" alt="Marketplace Repository Sync icon">
   <h1>Marketplace Repository Sync</h1>
   <p><strong>Subscribe once. Discover new repositories automatically.</strong></p>
   <p>Personal repository subscriptions for Home Assistant Marketplace and legacy HACS.</p>
@@ -7,99 +7,58 @@
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/actions/workflows/checkpoint-1.yml"><img alt="Offline tests" src="https://github.com/ArrowSK/Marketplace-Repository-Sync/actions/workflows/checkpoint-1.yml/badge.svg"></a>
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/actions/workflows/release.yml"><img alt="Release gate" src="https://github.com/ArrowSK/Marketplace-Repository-Sync/actions/workflows/release.yml/badge.svg"></a>
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/ArrowSK/Marketplace-Repository-Sync?style=flat-square"></a>
+    <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/actions/workflows/validate.yml"><img alt="HACS and hassfest" src="https://github.com/ArrowSK/Marketplace-Repository-Sync/actions/workflows/validate.yml/badge.svg"></a>
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/ArrowSK/Marketplace-Repository-Sync?style=flat-square"></a>
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/issues"><img alt="GitHub issues" src="https://img.shields.io/github/issues/ArrowSK/Marketplace-Repository-Sync?style=flat-square"></a>
   </p>
   <p>
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/releases"><strong>Releases</strong></a> ·
-    <a href="docs/checkpoint-6.md"><strong>Development</strong></a> ·
+    <a href="docs/installation.md"><strong>Setup and troubleshooting</strong></a> ·
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync/issues/new"><strong>Report an issue</strong></a> ·
     <a href="https://github.com/ArrowSK/Marketplace-Repository-Sync"><strong>GitHub</strong></a>
   </p>
 </div>
 
-> **Pre-release software.** Version 1.1.5 includes security hardening, four languages and forward-compatible backend detection. Runtime compatibility remains pending. Do not install from main or use a published release without controlled validation.
+Follow a GitHub user, organisation or curated list from Home Assistant. When a publisher adds a public repository, Repository Sync checks whether your store can register it. You decide what to install. The integration never installs, updates or removes software.
 
-## Why this project?
+> [!IMPORTANT]
+> **Upgrading from 1.1.5?** Version 1.1.6 handles an unchanged removed-repositories feed on Core 2026.12.2. It cross-checks the current removal list with Marketplace before proceeding. No Core changes are needed. [Check your scan result](docs/installation.md#check-the-result) after upgrading.
 
-Adding a GitHub repository for every new Home Assistant integration is repetitive. Marketplace Repository Sync is designed to subscribe to a GitHub account, organization or curated catalogue and register eligible projects in the existing store, without moving or merging their source repositories.
+## Start with a preview
 
-```mermaid
-flowchart LR
-    A[GitHub subscriptions] --> B[Discover and filter]
-    B --> C[Validate candidates]
-    C --> D[Native store registration]
-    D --> E[User chooses what to install]
-```
+1. Follow the [installation guide](docs/installation.md). Use native Marketplace on Core 2026.11 or later, or HACS 2.0.5 or later on Core 2026.8–2026.10.
+2. Add **Marketplace Repository Sync** under **Settings → Devices & services**. Enter a GitHub user such as `ArrowSK` or an organisation such as `org:Example`. A token is optional.
+3. Press **Scan now (preview)** on the integration device. Open **Configure → Repository results and review** to inspect candidates. Preview does not add repositories.
+4. If you trust the sources, an administrator can choose **Authorize and synchronize now**. This also covers future eligible repositories from those sources. The default interval is six hours.
 
-## Features and status
+## Did it work?
 
-| Capability | Status |
+| What you see | What it means |
 | --- | --- |
-| Marketplace and HACS registration contracts | Source verified; offline probe |
-| GitHub user and organization discovery | Implemented; see CI |
-| Pagination, ETags, topic and fork filters | Implemented; see CI |
-| Candidate classification and domain conflict detection | Implemented; see limitations |
-| Registration and reconciliation engine | Implemented offline; native runtime validation pending |
-| Automatic scheduled registration | Implemented; runtime validation pending |
-| HA configuration, diagnostics and manual sync | Implemented; runtime validation pending |
-| JSON catalogue subscriptions and export | Implemented; runtime validation pending |
-| Persistent automatically generated discovery catalogue | Implemented; runtime validation pending |
+| Discovered or eligible repositories | GitHub discovery found projects. Native validation may still block them. |
+| Authorized | An administrator granted permission. Check the latest scan separately. |
+| Cached | Home Assistant restored discovery data after a reload. Check the previous scan in History. |
+| Blocked | Inspect the **Scan status** sensor’s `error` attribute. [Troubleshooting](docs/installation.md#check-the-result) covers feed failures and recovery. |
+| Complete | Check **Newly registered**, **Already registered**, **Deferred repositories** and individual results. Verify the repository appears in the store. A repeat scan can legitimately add zero repositories. |
 
-## Subscribe to a GitHub account — no catalogue required
+## Managing subscriptions
 
-Enter a GitHub username such as `ArrowSK` (or `org:NAME` for an organization). Repository Sync scans public repositories, classifies compatible projects and builds its own internal catalogue. The latest complete discovery snapshot is stored in Home Assistant's private, atomic Store, replacing the previous snapshot on each successful scan. Removed or excluded discoveries disappear from the cache; native store entries are not removed. The cache survives restart, has a fixed 2 MiB payload limit and contains only compact candidate metadata, not source code or credentials. Failed discovery leaves the previous snapshot marked stale; it is never used for registration. Temporary HTTP response caches are cleared after each scan.
+Use **Configure → Subscription settings** to edit sources and the interval. **Advanced settings** controls the GitHub token, topic, exclusions and forks. Saving changes revokes registration permission. **Revoke registration authorization** stops future automatic registration and leaves existing store entries in place.
 
-## Optional curated catalogues
+For a list spanning several publishers, use a public JSON catalogue on `raw.githubusercontent.com`. See the [example](examples/catalogue.json), [schema](docs/catalogue.schema.json) and [catalogue guide](docs/checkpoint-5.md). Review third-party code before installing it.
 
-Subscribe to public JSON files on raw.githubusercontent.com as well as GitHub accounts. A catalogue can contain repositories from many developers. See the [example](examples/catalogue.json), [schema](docs/catalogue.schema.json) and [catalogue guide](docs/checkpoint-5.md). Global topic, fork and exclusion filters apply to all sources. Automatic registration remains opt-in; catalogue changes do not install or remove anything.
-
-## Compatibility and installation
-
-Minimum Core 2026.8.0; native Marketplace from 2026.11.0, legacy HACS from 2.0.5. No maximum version or per-release allowlist. Runtime capability checks fail closed on incompatible native APIs. Compatible upgrades do not require reauthorization; store replacement or changed settings do. English, Hungarian, Russian and Ukrainian follow Home Assistant's UI language. Diagnostic codes remain stable for troubleshooting. See the [controlled installation guide](docs/installation.md), [release gate](docs/checkpoint-6.md), [changelog](CHANGELOG.md) and [security policy](SECURITY.md), [security review](docs/security-review.md). Use the latest security release for controlled testing.
-
-## Manage from Home Assistant
-
-Open **Settings → Devices & services → Marketplace Repository Sync → Configure**. Choose **Authorize and synchronize now** to confirm registration and run the first synchronization. Repository results and review shows named repositories, actual registration outcomes, review reasons and GitHub links. Separate actions authorize, synchronize or revoke registration, and Subscription settings edits the sources and scan interval; Advanced settings manages optional filters and credentials. Use comma-separated accounts or catalogue URLs. The interval is a numeric field (1–168 hours), not a slider. The configuration UI uses the authenticated administrator; no YAML is required. Existing Developer Tools actions remain supported.
-
-## Safety by design
-
-The synchronizer will register repositories only; it will never automatically install, update, uninstall, remove or replace integrations. Native Marketplace/HACS remains responsible for installation and version management. Third-party integrations are not security-reviewed merely because they are discovered. An administrator must explicitly authorize subscriptions and retain native security checks.
-
-Discovery is read-only and provisional; a candidate is not a guarantee of native compatibility. Existing installations and Home Assistant configuration remain untouched.
+The interface follows Home Assistant’s language setting for English, Hungarian, Russian and Ukrainian. [Release history](CHANGELOG.md) · [Security policy](SECURITY.md) · [Cache and privacy](docs/discovery-cache.md) · [Compatibility](docs/forward-compatibility.md)
 
 ## Development
 
-- [Checkpoint 1: native registration interfaces](docs/checkpoint-1.md)
-- [Checkpoint 2: discovery](docs/checkpoint-2.md)
-- [Checkpoint 3: safe registration and reconciliation](docs/checkpoint-3.md)
-- [Checkpoint 4: native Home Assistant integration](docs/checkpoint-4.md)
-- [Checkpoint 5: curated catalogue subscriptions](docs/checkpoint-5.md)
-- [Persistent discovery cache design](docs/discovery-cache.md)
-- [Checkpoint 6: release engineering](docs/checkpoint-6.md)
-- [Forward compatibility and translations](docs/forward-compatibility.md)
-- [Agent and contributor instructions](AGENTS.md)
+Run the offline checks from the repository root.
 
 ```bash
+python -m compileall -q custom_components tools tests
 python tools/probe.py --self-test
 python -m unittest discover -s tests -v
 ```
 
-The standalone registration probe is a development tool. Live Home Assistant testing is postponed until the stable release is ready and the maintainer authorizes it. No credentials are needed for offline tests.
+See the [contributor instructions](AGENTS.md), [native interfaces](docs/checkpoint-1.md), [discovery](docs/checkpoint-2.md), [registration](docs/checkpoint-3.md), [Home Assistant lifecycle](docs/checkpoint-4.md) and [release checks](docs/checkpoint-6.md). Offline tests and API checks cannot establish end-to-end registration on a running store.
 
-## Roadmap
-
-1. Native registration contract and offline proof of concept.
-2. GitHub discovery and eligibility engine.
-3. Safe registration adapters and reconciliation.
-4. Home Assistant config/options flow, coordinator, diagnostics.
-5. Curated catalogue subscriptions.
-6. Security, packaging, stable release and authorized runtime validation.
-
-Independent community project; not affiliated with or endorsed by Home Assistant or HACS.
-
-### GitHub quota handling
-
-A token is optional. Public repository classification uses a bounded compact cache, refreshed when push metadata changes and always checked against a current repository tree before native writes. If GitHub limits requests, the integration stores the reset deadline, preserves completed discovery work and resumes authorized synchronization after the deadline. No raw HTTP responses or credentials are stored in the classification cache. Very large or frequently changing accounts can still need several quota windows; a public-read token remains optional.
-
-Configuration navigation: use Back to main menu on result and confirmation pages, or Return to menu without saving on edit forms. Repository results are selectable; open a repository, inspect its explanation, and retry only that repository after fixing the reported problem. No validation override is offered. Saving an options form uses the native Home Assistant save lifecycle and closes the dialog.
+Independent community project. No affiliation with or endorsement by Home Assistant or HACS.

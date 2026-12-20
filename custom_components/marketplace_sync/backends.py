@@ -10,6 +10,7 @@ import inspect
 import re
 import time
 
+from .safety_feed import SafetyFeeds
 from .registration import Blocked, CATEGORIES, Entry, Snapshot, valid_name
 # Marketplace's native catalogue explicitly allows hyphens in integration
 # domains. Keep discovery's stricter new-candidate validation separate.
@@ -105,15 +106,28 @@ class NativeBackend:
                 raise Blocked("warning_not_accepted")
             if m.github_connected is not True:
                 raise Blocked("github_not_connected")
-            if m.unreachable_feeds or m.unreachable_categories:
+            if "critical" in m.unreachable_feeds:
+                raise Blocked("native_critical_feed_unavailable")
+            if m.unreachable_categories or set(m.unreachable_feeds) - {"removed"}:
                 raise Blocked("native_catalogue_unavailable")
+            if "removed" in m.unreachable_feeds:
+                # Core can flag a normal HTTP 304 as an outage. Require a fresh
+                # independent inventory and corroborate every removal in Core.
+                feeds = await self.critical()
+                if not isinstance(feeds, SafetyFeeds) or not feeds.removed:
+                    raise Blocked("native_removed_feed_unavailable")
+                native = {r.repository.casefold() for r in m.repositories.list_removed
+                          if valid_name(r.repository)}
+                if not feeds.removed.issubset(native):
+                    raise Blocked("native_removed_feed_unavailable")
         elif not m.configuration.token or m.githubapi is None:
             raise Blocked("github_not_connected")
         self._bound_manager = m
         return m
 
     async def _snapshot(self, m):
-        critical = await self.critical()
+        feeds = await self.critical()
+        critical = feeds.names if isinstance(feeds, SafetyFeeds) else feeds
         domain_inventory = await self.domains()
         if not isinstance(critical, (set, frozenset, list, tuple)) or not isinstance(domain_inventory, (set, frozenset, list, tuple)):
             raise Blocked("invalid_safety_inventory")

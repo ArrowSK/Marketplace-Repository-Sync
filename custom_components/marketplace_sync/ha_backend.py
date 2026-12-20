@@ -67,12 +67,12 @@ async def build_backend(hass, session, github, runtime, user_id, candidates, set
         raise Blocked("admin_required")
     if kind == "marketplace" and (not manager.warning_accepted(user_id) or not manager.github_connected):
         raise Blocked("marketplace_authorization_required")
+    fetched = time.monotonic()
     try:
-        names = await safety_names(kind, manager, session)
+        feeds = await safety_names(kind, manager, session)
     except (ImportError, AttributeError, TypeError) as exc:
         raise Blocked("backend_incompatible") from exc
     pins = await publisher_pins(GitHub(github.transport, settings.token or None, cache_entries=0, request_cache=github.request_cache), settings)
-    fetched = time.monotonic()
     approved = frozenset(candidates)
 
     def resolve():
@@ -92,7 +92,7 @@ async def build_backend(hass, session, github, runtime, user_id, candidates, set
     async def critical():
         if time.monotonic() - fetched > 600:
             raise Blocked("safety_feed_expired")
-        return names
+        return feeds
 
     async def consent(principal, candidate):
         return (not runtime.closed and candidate in approved and runtime.armed

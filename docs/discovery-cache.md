@@ -8,6 +8,8 @@ Home Assistant Store key: marketplace_sync.discovery (normally .storage/marketpl
 
 Only one generation is stored: configuration-entry ID, non-secret scope fingerprint, refresh timestamp, freshness flag, aggregate discovered/skipped counts, and compact candidate/review rows (GitHub ID, name, category, domain, classification status/reason). No raw repository trees, manifests, HTTP response bodies, credentials, private or skipped repository names, or installed-state data. Exact duplicate rows are collapsed; conflicting identities are retained for review. Bounds: at most 10,000 rows and 2 MiB of compact JSON payload, plus HA storage envelope/formatting overhead. An oversized scan fails closed instead of silently truncating. No fixed-size history or append-only log. The separate journal may grow with the number of registered repositories and uncertain writes; it must not be pruned merely because discovery entries disappear.
 
+The snapshot may also carry bounded repository results or a recognised catalogue failure code. The latter is informational, survives reload and is discarded on the next successful discovery replacement. It cannot grant consent or authorize writes.
+
 ## Refresh lifecycle
 
 1. Mark the existing snapshot stale on disk before starting network discovery. On scope change, clear obsolete data. If a disposable cache is corrupt, replace it with an empty snapshot before a fresh scan.

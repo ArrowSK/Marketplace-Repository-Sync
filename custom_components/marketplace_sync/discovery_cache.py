@@ -11,6 +11,10 @@ import json
 from .discovery import Candidate, DOMAIN
 from .registration import Blocked, CATEGORIES, Snapshot, plan, valid_name
 
+CATALOGUE_ERRORS = frozenset({
+    "native_removed_feed_unavailable", "native_critical_feed_unavailable",
+    "native_catalogue_unavailable",
+})
 SCHEMA = 1
 MAX_ROWS = 10000
 MAX_BYTES = 2 * 1024 * 1024
@@ -24,6 +28,7 @@ class CachedDiscovery:
     skipped: int
     fresh: bool
     size: int
+    catalogue_error: str | None = None
 
     @property
     def eligible(self):
@@ -72,10 +77,11 @@ class DiscoveryCache:
         if not self._matches(data):
             return None
         try:
-            if ((set(data) != {"schema", "entry_id", "fingerprint", "fresh", "refreshed_at",
-                              "discovered", "skipped", "candidates"}
-                    and set(data) != {"schema", "entry_id", "fingerprint", "fresh", "refreshed_at",
-                                      "discovered", "skipped", "candidates", "results"})
+            required = {"schema", "entry_id", "fingerprint", "fresh", "refreshed_at",
+                        "discovered", "skipped", "candidates"}
+            if (set(data) - {"results", "catalogue_error"} != required
+                    or ("catalogue_error" in data and (
+                        "results" in data or data["catalogue_error"] not in CATALOGUE_ERRORS))
                     or type(data.get("schema")) is not int or data["schema"] != SCHEMA
                     or type(data.get("fresh")) is not bool
                     or not isinstance(data.get("candidates"), list)
@@ -90,7 +96,7 @@ class DiscoveryCache:
             if len(set(rows)) != len(rows) or len({c.repository_id for c in rows}) > data["discovered"]:
                 raise Blocked("invalid_discovery_cache")
             return CachedDiscovery(rows, stamp, data["discovered"], data["skipped"],
-                                   data["fresh"], _size(data))
+                                   data["fresh"], _size(data), data.get("catalogue_error"))
         except (KeyError, TypeError, ValueError, OverflowError) as exc:
             raise Blocked("invalid_discovery_cache") from exc
 
@@ -134,6 +140,15 @@ class DiscoveryCache:
         await self.store.async_save(data)
         return snapshot
 
+
+    async def save_catalogue_error(self, error):
+        """Keep only a known diagnostic code for a scan blocked before planning."""
+        data = await self.store.async_load()
+        current = self._decode(data)
+        if current and current.fresh and "results" not in data and error in CATALOGUE_ERRORS:
+            updated = {**data, "catalogue_error": error}
+            if _size(updated) <= MAX_BYTES:
+                await self.store.async_save(updated)
 
     async def save_results(self, outcomes):
         """Keep latest actual reconciliation results, never names of skipped rows."""

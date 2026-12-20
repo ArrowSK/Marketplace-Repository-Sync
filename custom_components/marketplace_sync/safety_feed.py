@@ -1,4 +1,5 @@
 """Read the canonical safety feeds without silent filtering."""
+from dataclasses import dataclass
 import json
 from .registration import Blocked, valid_name
 BASE = "https://data-v2.hacs.xyz"
@@ -25,14 +26,24 @@ def parse_names(body):
         names.add(row["repository"].casefold())
     return names
 
+@dataclass(frozen=True)
+class SafetyFeeds:
+    removed: frozenset[str]
+    critical: frozenset[str]
+
+    @property
+    def names(self):
+        return self.removed | self.critical
+
+
 async def fetch_safety_names(transport):
-    names = set()
-    for section in ("removed", "critical"):
+    async def fetch(section):
         status, _, body = await transport.get(
             f"{BASE}/{section}/data.json",
             {"Accept": "application/json", "User-Agent": "Marketplace-Repository-Sync",
              "Cache-Control": "no-cache"})
         if status != 200:
             raise Blocked("safety_feed_unavailable")
-        names.update(parse_names(body))
-    return frozenset(names)
+        return frozenset(parse_names(body))
+
+    return SafetyFeeds(await fetch("removed"), await fetch("critical"))

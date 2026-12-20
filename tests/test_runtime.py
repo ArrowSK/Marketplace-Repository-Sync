@@ -83,6 +83,26 @@ class SettingsTests(unittest.TestCase):
 
 
 class RuntimeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_catalogue_failure_survives_reload_until_next_scan(self):
+        cache = Store()
+        runtime, backend, store = make_runtime(discovery_store=cache)
+        await runtime.load()
+        await runtime.authorize("admin")
+
+        async def unavailable():
+            raise Blocked("native_removed_feed_unavailable")
+
+        backend.snapshot = unavailable
+        result = await runtime.run(write=True)
+        self.assertEqual((result.state, result.backend), ("blocked", "marketplace"))
+        self.assertEqual(backend.writes, 0)
+        restored, _, _ = make_runtime(store=store, discovery_store=cache)
+        await restored.load()
+        self.assertEqual(restored.status.state, "cached")
+        self.assertEqual(restored.status.error, "native_removed_feed_unavailable")
+        self.assertEqual((await restored.run(write=True)).state, "complete")
+        self.assertIsNone((await restored.cache.load()).catalogue_error)
+
     async def test_preview_default(self):
         runtime, backend, _ = make_runtime()
         await runtime.load()

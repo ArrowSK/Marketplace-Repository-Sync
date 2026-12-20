@@ -25,6 +25,34 @@ from custom_components.marketplace_sync.runtime import Status
 
 
 class UIActionSmoke(unittest.IsolatedAsyncioTestCase):
+    async def test_removed_feed_on_affected_core(self):
+        """Reproduce the unchanged-feed path on Core with a synthetic inventory."""
+        if __version__ != "2026.12.2":
+            self.skipTest("Regression fixture targets Core 2026.12.2")
+        from homeassistant.components.marketplace.base import MarketplaceManager, Repositories
+        from homeassistant.components.marketplace.exceptions import NotModifiedError
+        from custom_components.marketplace_sync.safety_feed import fetch_safety_names
+        from tests.test_registration import Manager, backend
+
+        manager = Manager()
+        manager.repositories = Repositories()
+        manager.repositories.removed_repository("Owner/Removed")
+        manager.system.removed = False
+        manager.data_client = SimpleNamespace(
+            async_get_removed=AsyncMock(side_effect=NotModifiedError()))
+        manager._async_feed_not_reached = MarketplaceManager._async_feed_not_reached.__get__(manager)
+        await MarketplaceManager.async_handle_removed_repositories(manager)
+        self.assertEqual(manager.unreachable_feeds, {"removed"})
+        transport = AsyncMock()
+        transport.get.side_effect = [(200, {}, b'[{"repository":"Owner/Removed"}]'),
+                                     (200, {}, b'[{"repository":"Owner/Critical"}]')]
+        feeds = await fetch_safety_names(transport)
+        snapshot = await backend(manager, critical=AsyncMock(return_value=feeds)).snapshot()
+        self.assertEqual({name.casefold() for name in snapshot.blocked_names},
+                         {"owner/removed", "owner/critical"})
+        self.assertEqual(manager.unreachable_feeds, {"removed"})
+        self.assertFalse(manager.writes)
+
     async def test_ui_uses_authenticated_principal(self):
         from homeassistant.components.http import KEY_AUTHENTICATED, KEY_HASS_USER
         from unittest.mock import patch

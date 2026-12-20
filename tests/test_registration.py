@@ -1,5 +1,7 @@
 import asyncio
 import unittest
+from unittest.mock import AsyncMock
+from custom_components.marketplace_sync.safety_feed import fetch_safety_names
 from dataclasses import replace
 from types import SimpleNamespace as NS
 
@@ -200,6 +202,79 @@ def backend(m, **overrides):
 
 
 class BackendTests(unittest.IsolatedAsyncioTestCase):
+    async def test_removed_304_requires_independent_corroboration(self):
+        transport = AsyncMock()
+        transport.get.side_effect = [
+            (200, {}, b'[{"repository":"owner/removed"}]'),
+            (200, {}, b'[{"repository":"owner/critical"}]'),
+        ]
+        feeds = await fetch_safety_names(transport)
+        for args, _ in transport.get.call_args_list:
+            self.assertNotIn("If-None-Match", args[1])
+            self.assertEqual(args[1]["Cache-Control"], "no-cache")
+        m = Manager()
+        m.unreachable_feeds.add("removed")
+        b = backend(m, critical=AsyncMock(return_value=feeds))
+        with self.assertRaisesRegex(Blocked, "native_removed_feed_unavailable"):
+            await b.snapshot()
+        m.repositories.list_removed = [NS(repository="Owner/Removed"), NS(repository="Owner/Extra")]
+        for field, flag in (("unreachable_categories", "integration"),
+                            ("unreachable_feeds", "critical"), ("unreachable_feeds", "other")):
+            getattr(m, field).add(flag)
+            with self.assertRaises(Blocked):
+                await b.snapshot()
+            getattr(m, field).remove(flag)
+        self.assertFalse(m.writes)
+        sync = Reconciler(b, MemoryJournal())
+        batch = [candidate(), candidate(2, "Owner/Removed", "removed"),
+                 candidate(3, "Owner/Critical", "critical"), candidate(4, "Owner/Extra", "extra")]
+        result = await sync.run(batch, register=True)
+        self.assertEqual([o.status for o in result.outcomes].count("skipped"), 3)
+        self.assertEqual(m.writes, [{"repository_full_name": "Owner/One",
+                                     "category": "integration", "check": True}])
+        await sync.run(batch, register=True)
+        self.assertEqual(len(m.writes), 1)
+        self.assertEqual(m.unreachable_feeds, {"removed"})
+        self.assertEqual(len(m.repositories.list_removed), 2)
+
+    async def test_removed_evidence_rechecked_before_write(self):
+        from custom_components.marketplace_sync.safety_feed import SafetyFeeds
+        m = Manager()
+        m.unreachable_feeds.add("removed")
+        m.repositories.list_removed = [NS(repository="Owner/Removed")]
+        evidence = AsyncMock(return_value=SafetyFeeds(frozenset({"owner/removed"}), frozenset()))
+        b = backend(m, critical=evidence)
+        await b.validate(candidate())
+        m.repositories.list_removed.clear()
+        with self.assertRaisesRegex(Blocked, "native_removed_feed_unavailable"):
+            await b.register(candidate())
+        evidence.return_value = SafetyFeeds(frozenset(), frozenset())
+        with self.assertRaisesRegex(Blocked, "native_removed_feed_unavailable"):
+            await b.snapshot()
+        evidence.side_effect = Blocked("safety_feed_expired")
+        with self.assertRaisesRegex(Blocked, "safety_feed_expired"):
+            await b.snapshot()
+        self.assertFalse(m.writes)
+
+    async def test_unavailable_inventory_blocks_until_native_recovery(self):
+        for field, value, reason in (
+            ("unreachable_feeds", "removed", "native_removed_feed_unavailable"),
+            ("unreachable_feeds", "critical", "native_critical_feed_unavailable"),
+            ("unreachable_feeds", "unknown", "native_catalogue_unavailable"),
+            ("unreachable_categories", "integration", "native_catalogue_unavailable"),
+        ):
+            with self.subTest(value=value):
+                m = Manager()
+                getattr(m, field).add(value)
+                sync = Reconciler(backend(m), MemoryJournal())
+                with self.assertRaisesRegex(Blocked, reason):
+                    await sync.run([candidate()], register=True)
+                self.assertFalse(m.writes)
+                self.assertEqual(m.saves, 0)
+                getattr(m, field).clear()
+                await sync.run([candidate()], register=True)
+                self.assertEqual(len(m.writes), 1)
+
     async def test_marketplace_native_write(self):
         m = Manager()
         r = await Reconciler(backend(m), MemoryJournal()).run([candidate()], register=True)
