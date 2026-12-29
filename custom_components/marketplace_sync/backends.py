@@ -27,13 +27,17 @@ def supported_backend(kind, version):
 
 def require_method(obj, name, *args, asynchronous=True, explicit=(), **kwargs):
     method = getattr(obj, name, None)
-    if not callable(method) or (asynchronous and not inspect.iscoroutinefunction(method)):
+    if not callable(method) or inspect.iscoroutinefunction(method) != asynchronous:
         raise Blocked("backend_incompatible")
     try:
         signature = inspect.signature(method)
         signature.bind(*args, **kwargs)
-        if any(p not in signature.parameters for p in explicit):
-            raise TypeError("Required explicit parameter missing")
+        for name in explicit:
+            parameter = signature.parameters.get(name)
+            if parameter is None or parameter.kind not in (
+                inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY
+            ):
+                raise TypeError("Required explicit keyword parameter missing")
     except (TypeError, ValueError) as exc:
         raise Blocked("backend_incompatible") from exc
 

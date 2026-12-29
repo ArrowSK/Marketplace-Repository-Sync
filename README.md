@@ -21,6 +21,10 @@
 
 Follow a GitHub user, organisation or curated list from Home Assistant. When a publisher adds a public repository, Repository Sync checks whether your store can register it. You decide what to install. The integration never installs, updates or removes software.
 
+**Custom repository only.** Add `https://github.com/ArrowSK/Marketplace-Repository-Sync` as an **Integration** using the [installation guide](docs/installation.md). This project is outside the default catalog.
+
+Registration relies on internal Marketplace and HACS methods. An update can change their behaviour even if their signatures still match. If the [compatibility checks](docs/forward-compatibility.md) fail, registration stops. Use preview to inspect the results before authorizing synchronization.
+
 **Version 1.1.6 is live.** Manual synchronization registered two new repositories in native Marketplace on Home Assistant Core 2026.12.2. Both remained available for installation. [View the verified results](docs/installation.md#check-the-result).
 
 **Upgrading from 1.1.5?** Version 1.1.6 handles an unchanged removed-repositories feed on Core 2026.12.2. It cross-checks the current removal list with Marketplace before proceeding. No Core changes are needed. [Check your scan result](docs/installation.md#check-the-result) after upgrading.

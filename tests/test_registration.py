@@ -396,6 +396,27 @@ class CapabilityTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(Blocked,"backend_incompatible"):
             await backend(m,version="2028.1.0").snapshot()
         self.assertFalse(m.writes)
+    async def test_changed_api_blocks_before_registration(self):
+        async def positional_check(check=False, /, *, repository_full_name, category, **kwargs):
+            raise AssertionError("must not call")
+
+        async def warning(user_id):
+            raise AssertionError("must not call")
+
+        for change in ("registration", "warning", "persistence"):
+            with self.subTest(change=change):
+                m = Manager()
+                if change == "registration":
+                    m.async_register_repository = positional_check
+                elif change == "warning":
+                    m.warning_accepted = warning
+                else:
+                    m.data.async_write = lambda: None
+                with self.assertRaisesRegex(Blocked, "backend_incompatible"):
+                    await backend(m).snapshot()
+                self.assertFalse(m.writes)
+                self.assertEqual(m.saves, 0)
+
     async def test_missing_safety_field_blocks(self):
         m = Manager()
         del m.common.skip
